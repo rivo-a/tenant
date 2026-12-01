@@ -120,6 +120,7 @@ if (isset($_POST['add_rooms'])) {
     $room_input   = trim((string)($_POST['room_numbers'] ?? ''));
     $room_type_id = (int)($_POST['room_type_id'] ?? 0);
     $notes        = trim((string)($_POST['notes'] ?? ''));
+    $property_id  = (int)($_POST['property_id'] ?? 0);
 
     if ($room_input !== '' && $room_type_id > 0) {
         /*
@@ -128,6 +129,15 @@ if (isset($_POST['add_rooms'])) {
          */
         try {
             room_type_for_business($pdo, $room_type_id, $admin_id);
+
+            // A property id from the form must belong to this business too.
+            if ($property_id > 0) {
+                $ownsProperty = $pdo->prepare('SELECT 1 FROM properties WHERE id = :id AND admin_id = :admin_id');
+                $ownsProperty->execute([':id' => $property_id, ':admin_id' => $admin_id]);
+                if (!$ownsProperty->fetchColumn()) {
+                    throw new RuntimeException('That property is not yours.');
+                }
+            }
         } catch (Throwable $e) {
             $_SESSION['error'] = $e->getMessage();
             redirect('rooms.php');
@@ -137,8 +147,8 @@ if (isset($_POST['add_rooms'])) {
 
         $stmt = $pdo->prepare(
             "INSERT INTO rooms
-             (room_number, room_type_id, monthly_rent, notes, status, admin_id)
-             VALUES (?, ?, NULL, ?, 'free', ?)"
+             (room_number, room_type_id, monthly_rent, notes, status, admin_id, property_id)
+             VALUES (?, ?, NULL, ?, 'free', ?, ?)"
         );
 
         $added = [];
@@ -146,7 +156,7 @@ if (isset($_POST['add_rooms'])) {
 
         foreach ($roomNumbers as $room) {
             try {
-                $stmt->execute([$room, $room_type_id, $notes, $admin_id]);
+                $stmt->execute([$room, $room_type_id, $notes, $admin_id, $property_id > 0 ? $property_id : null]);
                 $added[] = $room;
             } catch (PDOException $e) {
                 $duplicates[] = $room;
@@ -299,6 +309,11 @@ if (isset($_POST['sync_tenant_rents'])) {
 ============================= */
 // Own templates plus shared one, never another landlord's.
 $roomTypes = room_types_visible($pdo, $admin_id);
+
+// Rooms are created inside a property, which is what the dashboard groups by.
+$propertiesStmt = $pdo->prepare('SELECT id, name FROM properties WHERE admin_id = ? ORDER BY name');
+$propertiesStmt->execute([$admin_id]);
+$properties = $propertiesStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
 $roomsStmt = $pdo->prepare("
     SELECT
@@ -492,6 +507,23 @@ $active = 'rooms';
         <p class="mt-1 text-sm text-slate-600">Supports ranges: <span class="font-semibold">A001-A010</span> or lists: <span class="font-semibold">B001,B002</span>.</p>
 
         <form method="post" class="mt-4 space-y-3">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-slate-600">Property</label>
+            <?php if ($properties): ?>
+              <select name="property_id" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-400">
+                <option value="0">Not placed yet</option>
+                <?php foreach ($properties as $property): ?>
+                  <option value="<?= (int)$property['id'] ?>"><?= e((string)$property['name']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            <?php else: ?>
+              <p class="text-xs text-slate-500">
+                <a href="properties.php" class="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4">Create a property first</a>
+                to group these rooms.
+              </p>
+            <?php endif; ?>
+          </div>
+
           <div>
             <label class="mb-1 block text-xs font-semibold text-slate-600">Room numbers</label>
             <input name="room_numbers" required
