@@ -88,6 +88,9 @@ $brandRows = [
     ['B04', [true, true, false, false]],
     ['B07', [true, true, true, false]],
 ];
+
+/** Attributes that tie an input to its error message for assistive tech. */
+$invalid = static fn(string $k): string => isset($errors[$k]) ? ' aria-invalid="true" aria-describedby="err-' . $k . '"' : '';
 ?>
 <!doctype html>
 <html lang="en">
@@ -95,115 +98,167 @@ $brandRows = [
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Create your account · Urbahan</title>
-  <link rel="stylesheet" href="assets/css/tailwind.css">
+  <meta name="description" content="Create your Urbahan account, name your first property, and start a rent sheet that shows who owes and for how many months.">
+  <meta name="theme-color" content="#ececec">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/auth.css">
+  <script src="assets/js/auth.js" defer></script>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+<body>
+<div class="auth">
 
-<header class="border-b border-slate-200 bg-white">
-  <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-    <a href="index.php" class="flex items-center gap-2.5">
-      <img class="w-9" src="/tenant-system/public/assets/urbahan-logo.png" alt="">
-      <span class="text-lg font-extrabold tracking-tight">Urbahan</span>
-    </a>
-    <a href="login.php" class="text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">Sign in</a>
+  <div class="auth-main">
+    <header class="auth-top">
+      <a href="index.php" class="brand" aria-label="Urbahan home">
+        <img src="/tenant-system/public/assets/urbahan-logo.png" alt="" onerror="this.outerHTML='<span class=&quot;fb&quot;>U.</span>'">
+        <span>Urbahan</span>
+      </a>
+      <a href="login.php" class="top-link">Sign in</a>
+    </header>
+
+    <main class="auth-center">
+      <div class="panel wide">
+        <div class="card">
+          <p class="eyebrow">Step 1 of 2 · Account</p>
+          <h1 class="title">Create your account</h1>
+          <p class="lead">You will name the property on the next screen.</p>
+
+          <?php if (isset($errors['form'])): ?>
+            <div class="alert" role="alert">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>
+              <span><?= e($errors['form']) ?></span>
+            </div>
+          <?php endif; ?>
+
+          <form method="post" novalidate data-auth>
+            <?= csrf_field() ?>
+
+            <label class="field">
+              <span class="lbl">Your name</span>
+              <input class="input" name="full_name" required value="<?= e($form['full_name']) ?>" autocomplete="name" autocapitalize="words"<?= $invalid('full_name') ?><?= $form['full_name'] === '' ? ' autofocus' : '' ?>>
+              <?php if (isset($errors['full_name'])): ?><span class="err" id="err-full_name"><?= e($errors['full_name']) ?></span><?php endif; ?>
+            </label>
+
+            <label class="field">
+              <span class="lbl">Username</span>
+              <input class="input" name="username" required value="<?= e($form['username']) ?>" autocomplete="username" autocapitalize="none" spellcheck="false"<?= $invalid('username') ?>>
+              <?php if (isset($errors['username'])): ?>
+                <span class="err" id="err-username"><?= e($errors['username']) ?></span>
+              <?php else: ?>
+                <span class="help">4-32 letters, numbers, dots, dashes or underscores.</span>
+              <?php endif; ?>
+            </label>
+
+            <div class="row">
+              <label class="field">
+                <span class="lbl">Email <small>Optional</small></span>
+                <input class="input" name="email" type="email" value="<?= e($form['email']) ?>" autocomplete="email" autocapitalize="none" spellcheck="false"<?= $invalid('email') ?>>
+                <?php if (isset($errors['email'])): ?><span class="err" id="err-email"><?= e($errors['email']) ?></span><?php endif; ?>
+              </label>
+              <label class="field">
+                <span class="lbl">Phone <small>Optional</small></span>
+                <input class="input" name="phone" type="tel" inputmode="tel" value="<?= e($form['phone']) ?>" placeholder="+256 7XX XXX XXX" autocomplete="tel">
+              </label>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label class="lbl" for="password">Password</label>
+                <span class="pw">
+                  <input class="input" id="password" name="password" type="password" required minlength="8" autocomplete="new-password" data-strength-input<?= $invalid('password') ?>>
+                  <button type="button" data-pw-toggle aria-controls="password" aria-pressed="false" aria-label="Show password">Show</button>
+                </span>
+                <div class="meter" data-strength data-l="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <?php if (isset($errors['password'])): ?>
+                  <span class="err" id="err-password"><?= e($errors['password']) ?></span>
+                <?php else: ?>
+                  <span class="help" data-strength-hint aria-live="polite">Use at least 8 characters.</span>
+                <?php endif; ?>
+              </div>
+              <div class="field">
+                <label class="lbl" for="password_confirm">Repeat password</label>
+                <span class="pw">
+                  <input class="input" id="password_confirm" name="password_confirm" type="password" required minlength="8" autocomplete="new-password" data-confirm-input<?= $invalid('password_confirm') ?>>
+                  <button type="button" data-pw-toggle aria-controls="password_confirm" aria-pressed="false" aria-label="Show password">Show</button>
+                </span>
+                <?php if (isset($errors['password_confirm'])): ?>
+                  <span class="err" id="err-password_confirm"><?= e($errors['password_confirm']) ?></span>
+                <?php else: ?>
+                  <span class="help match" data-match aria-live="polite"></span>
+                <?php endif; ?>
+              </div>
+            </div>
+
+            <button type="submit" class="btn" data-busy-label="Creating your account…">
+              <span data-label>Create account and name my property</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+
+          <p class="swap">Already have an account? <a href="login.php">Sign in</a></p>
+        </div>
+      </div>
+    </main>
+
+    <footer class="auth-foot">
+      <span>© <?= date('Y') ?> Urbahan · rent and maintenance for rental property</span>
+      <span>Kampala, Uganda</span>
+    </footer>
   </div>
-</header>
 
-<main class="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[0.9fr_1fr] lg:gap-12 lg:py-12">
+  <aside class="side" aria-hidden="true">
+    <img src="assets/img/auth-1.jpg" alt="" decoding="async" fetchpriority="high">
+    <div class="side-in">
+      <div><span class="chip"><i></i>Your first property, in two steps</span></div>
 
-  <section class="hidden lg:block">
-    <h1 class="font-alt text-3xl font-bold leading-tight tracking-tight">Your first property, and the sheet that comes with it.</h1>
-    <p class="mt-3 max-w-md text-sm leading-6 text-slate-600">
-      Create the account now. The next screen asks for the property's name — one field — and you land on your dashboard.
-      Rooms and tenants are added whenever you are ready.
-    </p>
-
-    <div class="mt-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Rent sheet · Kiwatule Block B</p>
-      <table class="mt-3 w-full text-sm">
-        <thead>
-          <tr class="text-xs font-semibold text-slate-500">
-            <th class="pb-2 text-left font-semibold">Room</th>
-            <?php foreach ($brandMonths as $m): ?>
-              <th class="w-8 pb-2 text-center font-semibold"><?= e(substr($m, 0, 1)) ?></th>
-            <?php endforeach; ?>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <?php foreach ($brandRows as [$room, $cells]): ?>
-            <tr>
-              <td class="py-2 font-medium"><?= e($room) ?></td>
-              <?php foreach ($cells as $paid): ?>
-                <td class="py-2 text-center">
-                  <span class="mx-auto block h-4 w-4 rounded <?= $paid ? 'bg-emerald-100 ring-1 ring-emerald-300' : 'bg-slate-100 ring-1 ring-slate-300' ?>"></span>
-                </td>
+      <div class="float">
+        <div class="mini">
+          <h3>Rent sheet · Kiwatule Block B</h3>
+          <table class="sheet tnum">
+            <thead>
+              <tr>
+                <th scope="col">Room</th>
+                <?php foreach ($brandMonths as $m): ?><th scope="col"><?= e($m) ?></th><?php endforeach; ?>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($brandRows as [$room, $cells]): ?>
+                <tr>
+                  <td><?= e($room) ?></td>
+                  <?php foreach ($cells as $paid): ?>
+                    <td>
+                      <?php if ($paid): ?>
+                        <span class="cell ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                      <?php else: ?>
+                        <span class="cell"></span>
+                      <?php endif; ?>
+                    </td>
+                  <?php endforeach; ?>
+                </tr>
               <?php endforeach; ?>
-            </tr>
-          <?php endforeach; ?>
-        </tbody>
-      </table>
-      <p class="mt-3 text-xs text-slate-500">Months load from the tenancy, so arrears are never a guess.</p>
-    </div>
-
-    <ul class="mt-6 text-sm text-slate-700">
-      <li class="border-b border-slate-200 py-2.5">Each landlord's data is walled off — room types, tenants and payments</li>
-      <li class="border-b border-slate-200 py-2.5">Repairs go to a named person, not a group chat</li>
-      <li class="py-2.5">Works on a phone, in the same account</li>
-    </ul>
-  </section>
-
-  <section>
-    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-      <h2 class="font-alt text-xl font-bold">Create your account</h2>
-      <p class="mt-1 text-sm text-slate-600">You will name the property on the next screen.</p>
-
-      <?php if (isset($errors['form'])): ?>
-        <p class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert"><?= e($errors['form']) ?></p>
-      <?php endif; ?>
-
-      <form method="post" class="mt-5 space-y-3" novalidate>
-        <?= csrf_field() ?>
-
-        <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">Your name
-          <input name="full_name" required value="<?= e($form['full_name']) ?>" autocomplete="name" class="mt-1 min-h-11 w-full rounded-xl border <?= isset($errors['full_name']) ? 'border-red-400' : 'border-slate-300' ?> px-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-          <?php if (isset($errors['full_name'])): ?><span class="mt-1 block text-xs font-medium text-red-700"><?= e($errors['full_name']) ?></span><?php endif; ?>
-        </label>
-
-        <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">Username
-          <input name="username" required value="<?= e($form['username']) ?>" autocomplete="username" class="mt-1 min-h-11 w-full rounded-xl border <?= isset($errors['username']) ? 'border-red-400' : 'border-slate-300' ?> px-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-          <?php if (isset($errors['username'])): ?><span class="mt-1 block text-xs font-medium text-red-700"><?= e($errors['username']) ?></span><?php endif; ?>
-        </label>
-
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">Email <span class="font-normal normal-case text-slate-500">(optional)</span>
-            <input name="email" type="email" value="<?= e($form['email']) ?>" autocomplete="email" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-          </label>
-          <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">Phone <span class="font-normal normal-case text-slate-500">(optional)</span>
-            <input name="phone" type="tel" value="<?= e($form['phone']) ?>" placeholder="+256 7XX XXX XXX" autocomplete="tel" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-          </label>
+            </tbody>
+          </table>
+          <p class="cap">Months load from the tenancy, so arrears are never a guess.</p>
         </div>
+      </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">Password
-            <input name="password" type="password" required minlength="8" autocomplete="new-password" class="mt-1 min-h-11 w-full rounded-xl border <?= isset($errors['password']) ? 'border-red-400' : 'border-slate-300' ?> px-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-            <?php if (isset($errors['password'])): ?><span class="mt-1 block text-xs font-medium text-red-700"><?= e($errors['password']) ?></span><?php endif; ?>
-          </label>
-          <label class="block text-xs font-bold uppercase tracking-wide text-slate-600">Repeat password
-            <input name="password_confirm" type="password" required minlength="8" autocomplete="new-password" class="mt-1 min-h-11 w-full rounded-xl border <?= isset($errors['password_confirm']) ? 'border-red-400' : 'border-slate-300' ?> px-3 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-            <?php if (isset($errors['password_confirm'])): ?><span class="mt-1 block text-xs font-medium text-red-700"><?= e($errors['password_confirm']) ?></span><?php endif; ?>
-          </label>
-        </div>
-
-        <button type="submit" class="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800">
-          Create account and name my property
-        </button>
-
-        <p class="text-center text-xs text-slate-500">
-          Already have an account? <a href="login.php" class="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4">Sign in</a>
+      <div>
+        <h2>Your first property, and the sheet that comes with it.</h2>
+        <p class="sub">
+          Create the account now. The next screen asks for the property's name — one field — and you land on your dashboard.
+          Rooms and tenants are added whenever you are ready.
         </p>
-      </form>
+        <ul class="points">
+          <li>Each landlord's data is walled off — room types, tenants and payments</li>
+          <li>Repairs go to a named person, not a group chat</li>
+          <li>Works on a phone, in the same account</li>
+        </ul>
+      </div>
     </div>
-  </section>
-</main>
+  </aside>
+
+</div>
 </body>
 </html>
