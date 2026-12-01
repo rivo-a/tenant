@@ -52,7 +52,7 @@ function chip(string $label, string $tone): string
 }
 
 /* ================= LOOKUPS ================= */
-$roomTypes = $pdo->query("SELECT id, name FROM room_types ORDER BY name")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+$roomTypes = room_types_visible($pdo, current_business_id());
 
 $tenantsStmt = $pdo->prepare("
     SELECT id, full_name, status

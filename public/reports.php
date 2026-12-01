@@ -66,13 +66,8 @@ $verifiedPaymentExpression = payment_verified_sql('p');
 $pendingPaymentExpression = payment_pending_sql('p');
 
 try {
-    $roomTypesStmt = $pdo->query(
-        "SELECT id, name
-         FROM room_types
-         WHERE is_active = 1
-         ORDER BY name"
-    );
-    $roomTypes = $roomTypesStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    // Own templates plus shared ones only.
+    $roomTypes = room_types_visible($pdo, current_business_id());
 
     $roomTypeNames = [];
     foreach ($roomTypes as $roomType) {

@@ -138,8 +138,23 @@ $roomTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 function get_room_type(PDO $pdo, int $id): ?array
 {
-    $stmt = $pdo->prepare('SELECT id, name, default_monthly_rent, description, is_active, admin_id FROM room_types WHERE id = :id LIMIT 1');
-    $stmt->execute([':id' => $id]);
+    /*
+     * Look a template up inside the caller's boundaries. A landlord may use a
+     * shared template but never open, rename or delete one; only the platform
+     * owner (super admin) may touch shared rows.
+     */
+    $businessId = function_exists('current_business_id') ? current_business_id() : 0;
+    $isPlatform = function_exists('auth_role') && auth_role() === 'super_admin';
+
+    $ownership = 'admin_id = :business_id' . ($isPlatform ? ' OR admin_id IS NULL' : '');
+
+    $stmt = $pdo->prepare(
+        'SELECT id, name, default_monthly_rent, description, is_active, admin_id
+         FROM room_types
+         WHERE id = :id AND (' . $ownership . ')
+         LIMIT 1'
+    );
+    $stmt->execute([':id' => $id, ':business_id' => $businessId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
     return $row ?: null;

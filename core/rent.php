@@ -95,6 +95,64 @@ if (!function_exists('phone_normalize')) {
     }
 }
 
+if (!function_exists('room_types_visible')) {
+    /**
+     * Room types a business may use: its own, plus shared templates that carry
+     * no owner (admin_id IS NULL). Nothing else, ever.
+     *
+     * @return list<array<string, mixed>>
+     */
+    function room_types_visible(PDO $pdo, int $adminId): array
+    {
+        $stmt = $pdo->prepare("
+            SELECT id, name, default_monthly_rent, admin_id
+            FROM room_types
+            WHERE is_active = 1
+              AND (admin_id IS NULL OR admin_id = :admin_id)
+            ORDER BY name
+        ");
+        $stmt->execute([':admin_id' => $adminId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+}
+
+if (!function_exists('room_type_for_business')) {
+    /**
+     * Resolve a room type for this business or refuse.
+     *
+     * $editable = true also requires ownership, so a landlord can never rewrite
+     * a shared template or another landlord's pricing.
+     *
+     * @return array<string, mixed>
+     */
+    function room_type_for_business(PDO $pdo, int $roomTypeId, int $adminId, bool $editable = false): array
+    {
+        $ownership = $editable
+            ? 'admin_id = :admin_id'
+            : '(admin_id IS NULL OR admin_id = :admin_id)';
+
+        $stmt = $pdo->prepare("
+            SELECT id, name, default_monthly_rent, admin_id
+            FROM room_types
+            WHERE id = :id
+              AND is_active = 1
+              AND {$ownership}
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $roomTypeId, ':admin_id' => $adminId]);
+        $type = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$type) {
+            throw new RuntimeException($editable
+                ? 'That room type is not yours to change.'
+                : 'That room type is not available to your business.');
+        }
+
+        return $type;
+    }
+}
+
 if (!function_exists('room_rent_month')) {
     /** Normalise a date to the first day of its month at midnight. */
     function room_rent_month(DateTimeImmutable $date): DateTimeImmutable

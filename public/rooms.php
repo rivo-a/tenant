@@ -86,11 +86,15 @@ if (isset($_POST['add_room_type'])) {
 
     if ($name !== '' && $rent > 0) {
         try {
+            /*
+             * A template created here belongs to this business. Without the
+             * owner columns it became a shared template every landlord saw.
+             */
             $stmt = $pdo->prepare(
-                "INSERT INTO room_types (name, default_monthly_rent, is_active)
-                 VALUES (?, ?, 1)"
+                "INSERT INTO room_types (name, default_monthly_rent, is_active, admin_id, owner_id)
+                 VALUES (?, ?, 1, ?, ?)"
             );
-            $stmt->execute([$name, $rent]);
+            $stmt->execute([$name, $rent, $admin_id, $admin_id]);
 
             try {
                 logAudit(
@@ -118,6 +122,17 @@ if (isset($_POST['add_rooms'])) {
     $notes        = trim((string)($_POST['notes'] ?? ''));
 
     if ($room_input !== '' && $room_type_id > 0) {
+        /*
+         * The posted type id is checked against this business before any room
+         * is written: a crafted request cannot attach another landlord's type.
+         */
+        try {
+            room_type_for_business($pdo, $room_type_id, $admin_id);
+        } catch (Throwable $e) {
+            $_SESSION['error'] = $e->getMessage();
+            redirect('rooms.php');
+        }
+
         $roomNumbers = expandRooms($room_input);
 
         $stmt = $pdo->prepare(
@@ -205,29 +220,23 @@ if (isset($_POST['bulk_update_rent'])) {
         $pdo->beginTransaction();
 
         try {
-            $stmt = $pdo->prepare("
-                SELECT name, default_monthly_rent
-                FROM room_types
-                WHERE id = ?
-            ");
-            $stmt->execute([$roomTypeId]);
-            $type = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$type) throw new RuntimeException("Room type not found.");
+            // Only the business's own templates are editable; shared ones are not.
+            $type = room_type_for_business($pdo, $roomTypeId, $admin_id, true);
 
             $stmt = $pdo->prepare("
                 UPDATE room_types
                 SET default_monthly_rent = ?
-                WHERE id = ?
+                WHERE id = ? AND admin_id = ?
             ");
-            $stmt->execute([$newRent, $roomTypeId]);
+            $stmt->execute([$newRent, $roomTypeId, $admin_id]);
 
             $stmt = $pdo->prepare("
                 SELECT COUNT(*) FROM rooms
                 WHERE room_type_id = ?
+                  AND admin_id = ?
                   AND monthly_rent IS NULL
             ");
-            $stmt->execute([$roomTypeId]);
+            $stmt->execute([$roomTypeId, $admin_id]);
             $affected = (int)$stmt->fetchColumn();
 
             // Active tenants on rooms without their own override follow the new template rent.
@@ -288,12 +297,8 @@ if (isset($_POST['sync_tenant_rents'])) {
 /* =============================
    LOAD DATA (ALWAYS FRESH)
 ============================= */
-$roomTypes = $pdo->query("
-    SELECT id, name, default_monthly_rent
-    FROM room_types
-    WHERE is_active = 1
-    ORDER BY name
-")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+// Own templates plus shared one, never another landlord's.
+$roomTypes = room_types_visible($pdo, $admin_id);
 
 $roomsStmt = $pdo->prepare("
     SELECT
