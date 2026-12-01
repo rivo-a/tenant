@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------------
+# Project-root hardening
+# ---------------------------------------------------------------------------
+# The application's web root should be public/. On shared hosting the account
+# root often points here instead, which makes .env, the SQLite file, logs and
+# vendor/ downloadable. These rules close that off when the document root is
+# the project root. They are harmless when the document root is already public/.
+# ---------------------------------------------------------------------------
+
+Options -Indexes
+
+# Environment and dependency manifests
+<FilesMatch "^\.env">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(composer\.(json|lock|phar)|package(-lock)?\.json|structure\.txt)$">
+    Require all denied
+</FilesMatch>
+
+# Database files in any location
+<FilesMatch "\.(db|db-wal|db-shm|sqlite|sqlite3|sql|sqbpro)$">
+    Require all denied
+</FilesMatch>
+
+# Logs and uploaded tenant documents
+<FilesMatch "\.(log|ini|md)$">
+    Require all denied
+</FilesMatch>
+
+# Directories that are source or storage, never public. The leading (/|^)
+# also covers deployments that sit in a subdirectory (e.g. /tenant-system/).
+RedirectMatch 404 (^|/)(config|core|controllers|services|views|storage|database|vendor|android|docs)(/|$)
+
+# Application entry points must go through /public
+RedirectMatch 404 (^|/)(composer\.(json|lock)|package\.json|package-lock\.json|tailwind\.config\.js|structure\.txt)$
