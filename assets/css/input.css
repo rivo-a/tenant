@@ -111,4 +111,20 @@
     background-color: var(--color-white);
     box-shadow: var(--shadow-sm);
   }
+
+  /*
+   * Dashboard calendar day cell. Defined as a component rather than a stack of
+   * spacing utilities so every cell in a row keeps the same height no matter
+   * how many events it holds — a ragged grid is unreadable at a glance.
+   */
+  .cal-cell {
+    min-height: 3.75rem;
+    overflow: hidden;
+  }
+
+  @media (min-width: 40rem) {
+    .cal-cell {
+      min-height: 5rem;
+    }
+  }
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../core/bootstrap.php';
 require_once __DIR__ . '/../services/ArrearsService.php';
+require_once __DIR__ . '/../services/CalendarService.php';
 
 if (!isLoggedIn()) {
     redirect('login.php');
@@ -25,10 +26,20 @@ $roomStats = [
     'free_rooms' => 0,
     'occupied_rooms' => 0,
 ];
-$upcomingRents = [];
 $overdueRents = [];
 
 $dashboardPendingTotal = 0.0;
+
+/*
+ * The calendar window comes from ?month=&day= so a day is linkable and the
+ * month survives a reload. Both are validated inside the service.
+ */
+$calendarService = new CalendarService($pdo);
+$calendar = $calendarService->resolveWindow(
+    is_string($_GET['month'] ?? null) ? (string)$_GET['month'] : null,
+    is_string($_GET['day'] ?? null) ? (string)$_GET['day'] : null
+);
+$calendarEvents = [];
 
 try {
     $roomStatsStmt = $pdo->prepare("
@@ -42,27 +53,17 @@ try {
     $roomStatsStmt->execute([':admin_id' => $admin_id]);
     $roomStats = $roomStatsStmt->fetch(PDO::FETCH_ASSOC) ?: $roomStats;
 
-    $upcomingStmt = $pdo->prepare("
-        SELECT
-            t.full_name,
-            r.room_number,
-            t.rent_due_date
-        FROM tenants t
-        LEFT JOIN rooms r
-            ON r.id = t.room_id
-           AND r.admin_id = :room_admin_id
-        WHERE t.admin_id = :admin_id
-          AND LOWER(COALESCE(t.status, '')) = 'active'
-          AND t.exit_date IS NULL
-          AND date(t.rent_due_date) BETWEEN date(:today) AND date(:today, '+7 day')
-        ORDER BY date(t.rent_due_date) ASC, t.full_name ASC
-    ");
-    $upcomingStmt->execute([
-        ':room_admin_id' => $admin_id,
-        ':admin_id' => $admin_id,
-        ':today' => $today,
-    ]);
-    $upcomingRents = $upcomingStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    $calendarEvents = $calendarService->events($admin_id, $calendar['month']);
+
+    // Opening the month with nothing on today is dead space: jump to the next
+    // day that has something instead.
+    if (!$calendar['day_requested']) {
+        $calendar['selected'] = $calendarService->defaultDay(
+            $calendarEvents,
+            $calendar['today'],
+            $calendar['month']
+        );
+    }
 
     /*
      * Overdue comes from the shared arrears engine: rent charged since move-in
@@ -104,8 +105,8 @@ try {
         'free_rooms' => 0,
         'occupied_rooms' => 0,
     ];
-    $upcomingRents = [];
     $overdueRents = [];
+    $calendarEvents = [];
 }
 
 function dashboardMoney(float $amount): string
@@ -211,8 +212,6 @@ foreach ($overdueRents as $overdueTenant) {
     $totalCollectibleArrears += max(0, (float)($overdueTenant['collectible_balance'] ?? 0));
 }
 
-$upcomingStartLabel = dashboardDate($today);
-$upcomingEndLabel = dashboardDate((new DateTimeImmutable($today))->modify('+7 days')->format('Y-m-d'));
 $active = 'dashboard';
 ?>
 <!doctype html>
@@ -221,37 +220,54 @@ $active = 'dashboard';
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Dashboard</title>
-  <link rel="stylesheet" href="assets/css/tailwind.css">
+  <link rel="stylesheet" href="<?= e(asset_url('assets/css/tailwind.css')) ?>">
 </head>
 
 <body class="min-h-screen bg-slate-100 text-slate-900">
   <?php require __DIR__ . '/partials/navbar.php'; ?>
 
   <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-    <header class="mb-5 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 px-5 py-4 text-white shadow-sm sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">  <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-500">
-          <span>Operations overview</span>
-          <span aria-hidden="true" class="text-slate-300">•</span>
-          <span><?= e($monthLabel) ?></span>
+    <header class="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 px-5 py-4 text-white shadow-sm sm:px-6 sm:py-5">
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-300">
+            <span>Operations overview</span>
+            <span aria-hidden="true" class="text-slate-500">/</span>
+            <span><?= e($monthLabel) ?></span>
+          </div>
+          <h1 class="mt-2 font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            Welcome back, <?= e($_SESSION['admin_name'] ?? 'Admin') ?>
+          </h1>
+          <p class="mt-1 max-w-2xl text-sm text-slate-300">
+            Follow up on overdue rent and keep today’s room operations moving.
+          </p>
         </div>
-        <h1 class="mt-2 font-sans text-2xl font-bold tracking-tight text-white sm:text-3xl">
-          Welcome back, <?= e($_SESSION['admin_name'] ?? 'Admin') ?>
-        </h1>
-        <p class="mt-1 max-w-2xl text-sm text-slate-600">
-          Follow up on overdue rent and keep today’s room operations moving.
-        </p>
-      </div>
 
-      <div class="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
-        <a href="payments.php"
-           class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:flex-none">
-          Collect payments
-        </a>
-        <a href="tenants.php"
-           class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:flex-none">
-          Manage tenants
-        </a>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center lg:shrink-0">
+          <div class="flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-3 py-2">
+            <?= icon('clock', 'h-4 w-4 shrink-0 text-slate-300') ?>
+            <div class="leading-tight">
+              <p class="flex items-baseline gap-1">
+                <span class="font-mono text-xl font-semibold tabular-nums tracking-tight" data-clock><?= e(date('H:i')) ?></span>
+                <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-300">EAT</span>
+              </p>
+              <p class="mt-0.5 text-[11px] text-slate-300"><?= e(date('l, j F Y')) ?></p>
+            </div>
+          </div>
+
+          <div class="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
+            <a href="payments.php"
+               class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:bg-slate-100 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:flex-none">
+              Collect payments
+            </a>
+            <a href="tenants.php"
+               class="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-white/25 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:flex-none">
+              Manage tenants
+            </a>
+          </div>
+        </div>
       </div>
+      <span data-clock-seed hidden><?= e(date('c')) ?></span>
     </header>
 
     <?php if ($dashboardError): ?>
@@ -269,7 +285,10 @@ $active = 'dashboard';
         <div>
           <h2 id="collection-summary-heading" class="font-alt text-xl font-bold">Collect overdue rent</h2>
         </div>
-        <p class="text-sm text-slate-600 sm:text-right">Active tenants · as of <?= e(dashboardDate($today)) ?></p>
+        <p class="text-sm text-slate-600 sm:text-right">
+          Active tenants · as of <?= e(dashboardDate($today)) ?>
+          <span class="font-mono font-semibold tabular-nums text-slate-700"><span data-clock><?= e(date('H:i')) ?></span> EAT</span>
+        </p>
       </div>
 
       <dl class="grid grid-cols-1 divide-y divide-slate-200 md:grid-cols-[minmax(0,1.35fr)_minmax(15rem,0.65fr)] md:divide-x md:divide-y-0">
@@ -436,6 +455,19 @@ $active = 'dashboard';
       <?php endif; ?>
     </section>
 
+    <?php
+      /*
+       * Month calendar: rent due, payments awaiting approval, verified
+       * payments, repairs and tenancy changes. Replaces the old seven-day
+       * "Upcoming rent" table so there is one place that says what is coming.
+       */
+      $calEvents = $calendarEvents;
+      $calMonth = $calendar['month'];
+      $calSelected = $calendar['selected'];
+      $calToday = $calendar['today'];
+      require __DIR__ . '/partials/dashboard_calendar.php';
+    ?>
+
     <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="inventory-heading">
       <div class="flex flex-col gap-2 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
@@ -464,46 +496,8 @@ $active = 'dashboard';
       </dl>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="upcoming-heading">
-      <div class="flex flex-col gap-2 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div>
-          <h2 id="upcoming-heading" class="font-alt text-lg font-bold">Upcoming rent</h2>
-          <p class="mt-1 text-sm text-slate-600">Due between <?= e($upcomingStartLabel) ?> and <?= e($upcomingEndLabel) ?>.</p>
-        </div>
-        <a href="payments.php"
-           class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
-          Collect payments
-        </a>
-      </div>
-
-      <?php if ($upcomingRents): ?>
-        <div class="overflow-x-auto">
-          <table class="min-w-[520px] w-full text-sm">
-            <caption class="sr-only">Upcoming rent due between <?= e($upcomingStartLabel) ?> and <?= e($upcomingEndLabel) ?></caption>
-            <thead class="bg-slate-50 text-slate-600">
-              <tr>
-                <th scope="col" class="px-4 py-3 text-left font-semibold">Tenant</th>
-                <th scope="col" class="px-4 py-3 text-left font-semibold">Room</th>
-                <th scope="col" class="px-4 py-3 text-left font-semibold">Due date</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <?php foreach ($upcomingRents as $tenant): ?>
-                <tr>
-                  <td class="px-4 py-3 font-semibold text-slate-900"><?= e($tenant['full_name'] ?? '') ?></td>
-                  <td class="px-4 py-3 text-slate-700"><?= e($tenant['room_number'] ?? '—') ?></td>
-                  <td class="px-4 py-3 font-mono tabular-nums text-sky-700"><?= e(dashboardDate($tenant['rent_due_date'] ?? null)) ?></td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
-      <?php else: ?>
-        <div class="px-4 py-6 sm:px-5">
-          <p class="text-sm text-slate-700">No rent is due between <?= e($upcomingStartLabel) ?> and <?= e($upcomingEndLabel) ?>.</p>
-        </div>
-      <?php endif; ?>
-    </section>
   </main>
+
+  <script src="assets/js/local-clock.js" defer></script>
 </body>
 </html>

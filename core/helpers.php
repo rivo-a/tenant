@@ -34,6 +34,24 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('asset_url')) {
+    /**
+     * Public asset URL with a modification stamp.
+     *
+     * stylesheet/config rebuilds keep the same file name, so browsers happily
+     * serve the previous version from cache and the page renders with classes
+     * that no longer exist. The stamp makes every rebuild bust itself.
+     */
+    function asset_url(string $path): string
+    {
+        $path = ltrim($path, '/');
+        $file = BASE_PATH . '/public/' . $path;
+        $version = is_file($file) ? (string)filemtime($file) : '';
+
+        return $version === '' ? $path : $path . '?v=' . $version;
+    }
+}
+
 /*
 |--------------------------------------------------------------------------
 | Current Admin Helpers (supports legacy + new session style)
