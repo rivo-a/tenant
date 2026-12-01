@@ -95,20 +95,41 @@ if (!function_exists('phone_normalize')) {
     }
 }
 
+if (!function_exists('room_types_platform_owner')) {
+    /** Platform owner sees every template; everyone else sees only their own. */
+    function room_types_platform_owner(): bool
+    {
+        return function_exists('auth_role') && auth_role() === 'super_admin';
+    }
+}
+
 if (!function_exists('room_types_visible')) {
     /**
-     * Room types a business may use: its own, plus shared templates that carry
-     * no owner (admin_id IS NULL). Nothing else, ever.
+     * Room types a business may use: strictly its own rows. Ownerless rows exist
+     * only because older code inserted them without an owner; they belong to the
+     * platform account, not to every landlord.
      *
      * @return list<array<string, mixed>>
      */
     function room_types_visible(PDO $pdo, int $adminId): array
     {
+        if (room_types_platform_owner()) {
+            $stmt = $pdo->prepare("
+                SELECT id, name, default_monthly_rent, admin_id
+                FROM room_types
+                WHERE is_active = 1
+                ORDER BY name
+            ");
+            $stmt->execute();
+
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
         $stmt = $pdo->prepare("
             SELECT id, name, default_monthly_rent, admin_id
             FROM room_types
             WHERE is_active = 1
-              AND (admin_id IS NULL OR admin_id = :admin_id)
+              AND admin_id = :admin_id
             ORDER BY name
         ");
         $stmt->execute([':admin_id' => $adminId]);
@@ -128,9 +149,10 @@ if (!function_exists('room_type_for_business')) {
      */
     function room_type_for_business(PDO $pdo, int $roomTypeId, int $adminId, bool $editable = false): array
     {
-        $ownership = $editable
-            ? 'admin_id = :admin_id'
-            : '(admin_id IS NULL OR admin_id = :admin_id)';
+        // Strictly the caller's own template; the platform owner may reach any.
+        $ownership = room_types_platform_owner()
+            ? '1 = 1'
+            : 'admin_id = :admin_id';
 
         $stmt = $pdo->prepare("
             SELECT id, name, default_monthly_rent, admin_id

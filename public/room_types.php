@@ -127,14 +127,8 @@ if ($action === 'edit' && $id > 0) {
     }
 }
 
-$stmt = $pdo->prepare('
-    SELECT id, name, default_monthly_rent, is_active, admin_id
-    FROM room_types
-    WHERE admin_id IS NULL OR admin_id = :business_id
-    ORDER BY admin_id IS NULL DESC, name ASC
-');
-$stmt->execute([':business_id' => $businessId]);
-$roomTypes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Strictly this business's templates; the platform account sees them all.
+$roomTypes = room_types_visible($pdo, $businessId);
 
 function get_room_type(PDO $pdo, int $id): ?array
 {
