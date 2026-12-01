@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($form['phone'] === '') {
             $fieldErrors['phone'] =
                 'Phone number is required for portal access.';
-        } elseif (!preg_match('/^[0-9\+\-\s]{7,15}$/', $form['phone'])) {
+        } elseif (!preg_match('/^[0-9\+\-\s]{7,20}$/', $form['phone'])) {
             $fieldErrors['phone'] =
                 'Please enter a valid phone number.';
         }

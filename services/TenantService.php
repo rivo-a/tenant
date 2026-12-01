@@ -138,8 +138,12 @@ class TenantService
             if ($phone === '') {
                 throw new Exception("Phone number is required for portal access.");
             }
-            // Basic phone format validation (adjust regex to match your local format, e.g., Uganda +256 or 07...)
-            if (!preg_match('/^[0-9\+\-\s]{7,15}$/', $phone)) {
+            /*
+             * Allow the shapes people actually type: "0772555111",
+             * "+256 772 555 111" (16 characters with spaces) and longer
+             * international numbers. Normalisation happens before the insert.
+             */
+            if (!preg_match('/^[0-9\+\-\s]{7,20}$/', $phone)) {
                 throw new Exception("Invalid phone number format.");
             }
 
