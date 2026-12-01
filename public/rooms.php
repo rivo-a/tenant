@@ -355,9 +355,7 @@ $active = 'rooms';
   <title>Rooms Management</title>
 
   <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Web fonts removed: render-blocking when fonts.googleapis.com is unreachable. -->
 
   <!-- Tailwind (compiled, no CDN) -->
   <link rel="stylesheet" href="assets/css/tailwind.css">
