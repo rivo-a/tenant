@@ -202,7 +202,7 @@ class TenantService
                     account_status,
                     must_change_password,
                     created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, 'password_reset_required', 1, CURRENT_TIMESTAMP)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, 'password_reset_required', 1, CURRENT_TIMESTAMP)
             ");
             $stmt->execute([
                 $adminId,
