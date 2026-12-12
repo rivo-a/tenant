@@ -150,9 +150,8 @@ if (!function_exists('room_type_for_business')) {
     function room_type_for_business(PDO $pdo, int $roomTypeId, int $adminId, bool $editable = false): array
     {
         // Strictly the caller's own template; the platform owner may reach any.
-        $ownership = room_types_platform_owner()
-            ? '1 = 1'
-            : 'admin_id = :admin_id';
+        $isPlatformOwner = room_types_platform_owner();
+        $ownership = $isPlatformOwner ? '1 = 1' : 'admin_id = :admin_id';
 
         $stmt = $pdo->prepare("
             SELECT id, name, default_monthly_rent, admin_id
@@ -162,7 +161,20 @@ if (!function_exists('room_type_for_business')) {
               AND {$ownership}
             LIMIT 1
         ");
-        $stmt->execute([':id' => $roomTypeId, ':admin_id' => $adminId]);
+
+        /*
+         * Bind only the placeholders the final SQL actually contains. SQLite
+         * rejects a parameter that has no matching placeholder with
+         * "SQLSTATE[HY000]: 25 column index out of range", so passing
+         * :admin_id when the platform-owner branch dropped it breaks room
+         * creation and bulk rent updates for the platform owner.
+         */
+        $params = [':id' => $roomTypeId];
+        if (!$isPlatformOwner) {
+            $params[':admin_id'] = $adminId;
+        }
+
+        $stmt->execute($params);
         $type = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$type) {
