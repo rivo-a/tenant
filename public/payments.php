@@ -185,6 +185,9 @@ $room_type = $getString('room_type');
 $tenantIdValue = $getString('tenant_id', '0');
 $tenantId = filter_var($tenantIdValue, FILTER_VALIDATE_INT);
 $tenantId = $tenantId === false ? 0 : max(0, (int)$tenantId);
+
+// Page-level filter, captured before any row partial can touch $tenantId.
+$selectedTenantId = $tenantId;
 // Receive Payment intentionally has one roster: active tenants only.
 $tenant_status = 'active';
 $payment_status = $getString('payment_status');
@@ -442,7 +445,7 @@ $active = 'payments';
       let currentPage = <?= (int)$page ?>;
       let sortBy = <?= json_encode($sort_by, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
       let sortOrder = <?= json_encode($sort_order) ?>;
-      const selectedTenantId = <?= (int)$tenantId ?>;
+      const selectedTenantId = <?= (int)$selectedTenantId ?>;
       let hasNext = <?= $hasNext ? 'true' : 'false' ?>;
       let requestController = null;
       let requestSequence = 0;

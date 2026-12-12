@@ -41,7 +41,12 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
 
 <?php foreach ($tenants as $tenant): ?>
   <?php
-    $tenantId = (int)($tenant['id'] ?? 0);
+    /*
+     * Row-scoped id. Kept out of the page's $tenantId on purpose: reusing that
+     * variable leaked the last row's id out of this loop, so every AJAX search
+     * carried "tenant_id=<last row>" and the roster collapsed to one tenant.
+     */
+    $rowTenantId = (int)($tenant['id'] ?? 0);
     $tenantName = (string)($tenant['full_name'] ?? '');
     $dueRaw = (string)($tenant['rent_due_date'] ?? '');
     $dueTimestamp = $dueRaw !== '' ? strtotime($dueRaw) : false;
@@ -67,9 +72,9 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
         $statusChip = paymentChip('Unpaid', 'red');
     }
 
-    $isPostedTenant = $postedTenantId === $tenantId;
+    $isPostedTenant = $postedTenantId === $rowTenantId;
     $focusTenantId = (int)($params['tenant_id'] ?? 0);
-    $amountDefault = ($focusTenantId === $tenantId && $outstanding > 0)
+    $amountDefault = ($focusTenantId === $rowTenantId && $outstanding > 0)
         ? (string)(int)$outstanding
         : '';
     $amountValue = $isPostedTenant ? (string)($paymentFormData['amount'] ?? '') : $amountDefault;
@@ -123,15 +128,15 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
     <td class="px-4 py-3">
       <form method="post" action="<?= e($paymentAction) ?>" class="flex min-w-[520px] flex-col gap-2 lg:min-w-0" data-payment-form>
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="tenant_id" value="<?= $tenantId ?>">
+        <input type="hidden" name="tenant_id" value="<?= $rowTenantId ?>">
         <?php /* Flag lives on a hidden input: a disabled submit button would drop its own value. */ ?>
         <input type="hidden" name="receive_payment" value="1">
 
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
           <div>
-            <label class="sr-only" for="payment_amount_<?= $tenantId ?>">Amount for <?= e($tenantName) ?></label>
+            <label class="sr-only" for="payment_amount_<?= $rowTenantId ?>">Amount for <?= e($tenantName) ?></label>
             <input
-              id="payment_amount_<?= $tenantId ?>"
+              id="payment_amount_<?= $rowTenantId ?>"
               type="number"
               name="amount"
               min="0.01"
@@ -145,9 +150,9 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
           </div>
 
           <div>
-            <label class="sr-only" for="payment_date_<?= $tenantId ?>">Payment date for <?= e($tenantName) ?></label>
+            <label class="sr-only" for="payment_date_<?= $rowTenantId ?>">Payment date for <?= e($tenantName) ?></label>
             <input
-              id="payment_date_<?= $tenantId ?>"
+              id="payment_date_<?= $rowTenantId ?>"
               type="date"
               name="payment_date"
               value="<?= e($dateValue) ?>"
@@ -157,9 +162,9 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
           </div>
 
           <div>
-            <label class="sr-only" for="payment_method_<?= $tenantId ?>">Payment method for <?= e($tenantName) ?></label>
+            <label class="sr-only" for="payment_method_<?= $rowTenantId ?>">Payment method for <?= e($tenantName) ?></label>
             <select
-              id="payment_method_<?= $tenantId ?>"
+              id="payment_method_<?= $rowTenantId ?>"
               name="method"
               class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
             >
@@ -170,9 +175,9 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
           </div>
 
           <div class="sm:col-span-2 xl:col-span-2">
-            <label class="sr-only" for="payment_note_<?= $tenantId ?>">Optional payment note for <?= e($tenantName) ?></label>
+            <label class="sr-only" for="payment_note_<?= $rowTenantId ?>">Optional payment note for <?= e($tenantName) ?></label>
             <input
-              id="payment_note_<?= $tenantId ?>"
+              id="payment_note_<?= $rowTenantId ?>"
               type="text"
               name="note"
               maxlength="160"

@@ -145,14 +145,20 @@ function getFilteredTenants(PDO $pdo, int $admin_id, array $params): array
     }
 
     if ($search !== '') {
+        /*
+         * Escape LIKE wildcards so a search for "%" or "_" looks for those
+         * characters instead of matching every tenant on the roster.
+         */
+        $searchLike = '%' . strtr($search, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+
         $sql .= "
             AND (
-                t.full_name LIKE :search
-                OR t.phone LIKE :search
-                OR r.room_number LIKE :search
+                t.full_name LIKE :search ESCAPE '\\'
+                OR t.phone LIKE :search ESCAPE '\\'
+                OR r.room_number LIKE :search ESCAPE '\\'
             )
         ";
-        $bind[':search'] = '%' . $search . '%';
+        $bind[':search'] = $searchLike;
     }
 
     if ($roomType !== '') {
