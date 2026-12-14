@@ -50,37 +50,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $csrfValue = $_POST['csrf'] ?? '';
         verify_csrf(is_scalar($csrfValue) ? (string)$csrfValue : '');
 
-        if ($postPaymentId <= 0 || !in_array($action, ['confirm', 'done'], true)) {
-            throw new RuntimeException('The verification action is not available.');
-        }
+        $staffId = (int)($_SESSION['admin_id'] ?? 0);
+        $allowSelfApproval = auth_role() !== 'property_manager';
 
-        if ($action === 'confirm') {
+        if ($action === 'unlock') {
             $submittedCode = is_scalar($_POST['verification_code'] ?? null)
                 ? trim((string)$_POST['verification_code'])
                 : '';
-            $_SESSION['verification_code'] = $submittedCode;
-            $paymentService->confirmPayment(
-                $postPaymentId,
+
+            $opened = pv_session_open($pdo, $adminId, $staffId, $submittedCode);
+            logAudit(
                 $adminId,
-                $submittedCode,
-                (int)($_SESSION['admin_id'] ?? 0),
-                auth_role() !== 'property_manager'
+                'VERIFICATION_SESSION_OPENED',
+                sprintf('%s unlocked payment verification until %s.', $_SESSION['admin_name'] ?? 'Staff', (string)($opened['expires_at'] ?? '')),
+                ['actor_type' => 'admin', 'actor_id' => $staffId, 'owner_admin_id' => $adminId]
             );
-            unset($_SESSION['verification_code']);
-            $_SESSION['success'] = 'Payment confirmed. It is ready to be marked done.';
+            $_SESSION['success'] = 'Verification unlocked. You can confirm payments without re-entering the code.';
+        } elseif ($action === 'lock') {
+            pv_end_sessions($pdo, $adminId, $staffId, 'ended_by_user');
+            logAudit(
+                $adminId,
+                'VERIFICATION_SESSION_ENDED',
+                'Verification session ended by ' . ($_SESSION['admin_name'] ?? 'staff') . '.',
+                ['actor_type' => 'admin', 'actor_id' => $staffId, 'owner_admin_id' => $adminId]
+            );
+            $_SESSION['success'] = 'Verification session ended.';
+        } elseif (in_array($action, ['confirm', 'done'], true)) {
+            if ($postPaymentId <= 0) {
+                throw new RuntimeException('The verification action is not available.');
+            }
+
+            // Independent guard: the session must still be alive right now,
+            // not merely when the page was rendered.
+            $verificationSession = pv_require_session($pdo, $adminId, $staffId);
+
+            if ($action === 'confirm') {
+                $paymentService->confirmPayment($postPaymentId, $adminId, $verificationSession, $staffId, $allowSelfApproval);
+                $_SESSION['success'] = 'Payment confirmed. It is ready to be marked done.';
+            } else {
+                $paymentService->markPaymentDone($postPaymentId, $adminId, $verificationSession, $staffId, $allowSelfApproval);
+                $_SESSION['success'] = 'Payment verification marked done.';
+            }
         } else {
-            $paymentService->markPaymentDone(
-                $postPaymentId,
-                $adminId,
-                (int)($_SESSION['admin_id'] ?? 0),
-                auth_role() !== 'property_manager'
-            );
-            $_SESSION['success'] = 'Payment verification marked done.';
+            throw new RuntimeException('The verification action is not available.');
         }
     } catch (Throwable $e) {
-        // SECURITY: Log the actual error for debugging, show a generic message to the user
+        // Technical detail stays in the log; the page gets a usable message.
         error_log('Payment Verification Error [' . $adminId . ']: ' . $e->getMessage());
-        $_SESSION['verification_error'] = 'An unexpected error occurred while processing the verification. Please try again.';
+        $message = $e->getMessage();
+        $isTechnical = preg_match('/SQLSTATE|PDOException|Stack trace/i', $message) === 1;
+        $_SESSION['verification_error'] = $isTechnical
+            ? 'The verification could not be completed. Refresh the page and try again.'
+            : $message;
     }
 
     redirect($redirectState($postStatus, $postSearch, $postPaymentId));
@@ -89,16 +110,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // --- State & Data Fetching ---
 $success = is_scalar($_SESSION['success'] ?? null) ? trim((string)$_SESSION['success']) : '';
 $error = is_scalar($_SESSION['verification_error'] ?? null) ? trim((string)$_SESSION['verification_error']) : '';
-$verificationCode = is_scalar($_SESSION['verification_code'] ?? null) ? (string)$_SESSION['verification_code'] : '';
 unset($_SESSION['success'], $_SESSION['verification_error'], $_SESSION['verification_code']);
 
-$dailyCode = '';
-$dailyCodeError = '';
+/*
+ * The manager never sees the code. They hold a verification session instead:
+ * at most 3 hours, ended by 20 minutes of inactivity, logout, or the landlord
+ * rotating the code.
+ */
+$staffId = (int)($_SESSION['admin_id'] ?? 0);
+$verificationSession = null;
+$verificationGateError = '';
 try {
-    $dailyCode = $paymentService->getDailyVerificationCode();
+    $verificationSession = pv_session_current($pdo, $adminId, $staffId);
 } catch (Throwable $e) {
-    error_log('Daily Code Error: ' . $e->getMessage());
-    $dailyCodeError = 'The daily verification code is not configured.';
+    error_log('Verification session lookup failed: ' . $e->getMessage());
+    $verificationGateError = 'The verification status could not be read. Try again.';
 }
 
 $pageSize = 40;
@@ -237,61 +263,46 @@ $active = 'payments';
         <h1 class="mt-2 font-alt text-2xl font-bold tracking-tight">Verification queue</h1>
         <p class="mt-1 text-sm text-slate-600">Review recorded payments with today’s verification code.</p>
       </div>
-      <div class="rounded-xl bg-slate-900 px-4 py-3 text-white shadow-sm">
-        <p class="text-xs font-semibold text-slate-300">Today’s code</p>
-         <?php if ($dailyCode): ?>
-    <div class="mt-2 flex items-center gap-3">
-        <div
-            class="rounded-xl border border-white/10 bg-black/20 px-4 py-2.5 shadow-inner"
-        >
-            <p class="font-alt text-2xl font-bold tracking-[0.2em] tabular-nums">
-                <span id="daily-code-masked">••••</span>
+      <div class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm lg:w-auto lg:min-w-[19rem] lg:shrink-0">
+        <?php if ($verificationSession): ?>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Verified for this session</p>
+          <p class="mt-1 text-sm font-semibold text-slate-900"><?= e((string)($verificationSession['staff_name'] ?? 'Staff')) ?></p>
+          <p class="mt-1 text-xs text-slate-600">
+            <span class="font-semibold tabular-nums"><?= (int)floor(((int)$verificationSession['seconds_left']) / 60) ?> min</span> left
+            · locks after 20 min idle
+          </p>
+          <form method="post" class="mt-3">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="lock">
+            <input type="hidden" name="status" value="<?= e($status) ?>">
+            <input type="hidden" name="q" value="<?= e($search) ?>">
+            <?php if ($selectedId > 0): ?><input type="hidden" name="payment_id" value="<?= (int)$selectedId ?>"><?php endif; ?>
+            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+              End verification session
+            </button>
+          </form>
+        <?php else: ?>
+          <p class="text-[11px] font-bold uppercase tracking-wide text-amber-700">Verification locked</p>
+          <p class="mt-1 text-sm text-slate-700">Ask the landlord for the current 6-digit code, then unlock once for this session.</p>
+          <form method="post" class="mt-3 flex flex-col gap-2">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="unlock">
+            <input type="hidden" name="status" value="<?= e($status) ?>">
+            <input type="hidden" name="q" value="<?= e($search) ?>">
+            <?php if ($selectedId > 0): ?><input type="hidden" name="payment_id" value="<?= (int)$selectedId ?>"><?php endif; ?>
+            <label for="unlock_code" class="sr-only">Verification code from the landlord</label>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <input id="unlock_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required
+                     class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tracking-[0.2em] outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
+              <button type="submit" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+                Unlock
+              </button>
+            </div>
+          </form>
+        <?php endif; ?>
 
-                <span id="daily-code-real" hidden>
-                    <?= e($dailyCode) ?>
-                </span>
-            </p>
-        </div>
-
-        <button
-            type="button"
-            id="toggle-code-btn"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/50 active:scale-95"
-            aria-label="Show verification code"
-        >
-            <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M2.458 12C3.732 7.943 7.523 5 12 5
-                       c4.478 0 8.268 2.943 9.542 7
-                       -1.274 4.057-5.064 7-9.542 7
-                       -4.477 0-8.268-2.943-9.542-7z"
-                />
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-            </svg>
-
-            <span>Show code</span>
-        </button>
-    </div>
-
-    <p class="mt-2 text-xs text-slate-300">
-        Valid until midnight EAT
-    </p>
-<?php else: ?>
-          <p class="mt-1 text-sm font-semibold text-amber-200">Unavailable</p>
-          <p class="mt-1 text-xs text-slate-300">Set the server secret to enable confirmation.</p>
+        <?php if ($verificationGateError): ?>
+          <p class="mt-2 text-xs font-medium text-red-700" role="alert"><?= e($verificationGateError) ?></p>
         <?php endif; ?>
       </div>
     </div>
@@ -307,9 +318,7 @@ $active = 'payments';
       </div>
     <?php endif; ?>
     
-    <?php if ($dailyCodeError): ?>
-      <div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert"><?= e($dailyCodeError) ?></div>
-    <?php endif; ?>
+
 
     <section id="verification-workspace" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div class="grid min-h-[640px] grid-cols-1 lg:grid-cols-12">
@@ -456,22 +465,31 @@ $active = 'payments';
 
             <?php if ($detailStatus === 'pending'): ?>
               <div class="sticky bottom-0 border-t border-slate-200 bg-white px-4 py-4 sm:px-6 lg:static">
-                <form method="post" class="space-y-3">
-                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
-                  <input type="hidden" name="action" value="confirm">
-                  <input type="hidden" name="payment_id" value="<?= (int)$selectedPayment['id'] ?>">
-                  <input type="hidden" name="status" value="<?= e($status) ?>">
-                  <input type="hidden" name="q" value="<?= e($search) ?>">
-                  
-                  <label for="verification_code" class="block text-sm font-semibold text-slate-800">Today’s verification code</label>
-                  <div class="flex flex-col gap-3 sm:flex-row">
-                    <input id="verification_code" name="verification_code" value="<?= e($verificationCode) ?>" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" placeholder="4 digits" required class="min-h-11 w-full rounded-xl border <?= $error && str_contains($error, 'could not be completed') ? 'border-red-400 ring-2 ring-red-100' : 'border-slate-300' ?> bg-white px-3 py-2 text-sm tracking-[0.2em] outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 sm:max-w-xs" aria-describedby="verification-hint <?= $error && str_contains($error, 'could not be completed') ? 'verification-code-error' : '' ?>">
-                    
-                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">Confirm payment</button>
+                <?php if ($verificationSession): ?>
+                  <form method="post" class="space-y-3">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="confirm">
+                    <input type="hidden" name="payment_id" value="<?= (int)$selectedPayment['id'] ?>">
+                    <input type="hidden" name="status" value="<?= e($status) ?>">
+                    <input type="hidden" name="q" value="<?= e($search) ?>">
+
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p class="text-sm text-slate-600">
+                        Confirming as <span class="font-semibold text-slate-900"><?= e((string)($verificationSession['staff_name'] ?? 'Staff')) ?></span>
+                        · code already accepted
+                      </p>
+                      <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+                        Confirm payment
+                      </button>
+                    </div>
+                    <p class="text-xs text-slate-500">Business, status and your permission are re-checked before the payment is confirmed.</p>
+                  </form>
+                <?php else: ?>
+                  <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <p class="font-semibold">Verification is locked.</p>
+                    <p class="mt-1">Enter the landlord's current 6-digit code at the top of this page to unlock confirmation for this session.</p>
                   </div>
-                  <p id="verification-hint" class="text-xs text-slate-500">Use today’s 4-digit code. The payment stays Pending if the code does not match.</p>
-                  <?php if ($error && str_contains($error, 'could not be completed')): ?><p id="verification-code-error" class="text-sm font-medium text-red-700" role="alert">Check today’s code and try again.</p><?php endif; ?>
-                </form>
+                <?php endif; ?>
               </div>
             <?php elseif ($detailStatus === 'confirmed'): ?>
               <div class="flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">

@@ -142,6 +142,7 @@ $tickFill  = 29; // 72%
                        <?= $username !== '' ? 'autofocus' : '' ?>>
                 <button type="button" data-pw-toggle aria-controls="password" aria-pressed="false" aria-label="Show password">Show</button>
               </span>
+              <span class="help"><a href="forgot_password.php">Forgot your password?</a></span>
             </label>
 
             <button type="submit" class="btn" data-busy-label="Signing in…">

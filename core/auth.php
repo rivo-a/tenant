@@ -80,7 +80,7 @@ if (!function_exists('auth_user')) {
 
         try {
             $stmt = getDB()->prepare(
-                'SELECT id, username, full_name, role, is_active, landlord_id
+                'SELECT id, username, full_name, role, is_active, landlord_id, password
                  FROM admins
                  WHERE id = :id
                  LIMIT 1'
@@ -152,6 +152,19 @@ if (!function_exists('auth_session_matches_database')) {
         $user = auth_user();
         if ($user === null) {
             return;
+        }
+
+        /*
+         * A password change — including one completed through the emailed
+         * reset link — ends every other login session for the account. The
+         * fingerprint is derived from the stored hash, so nothing new has to
+         * be written at login time.
+         */
+        $fingerprint = substr(hash('sha256', (string)($user['password'] ?? '')), 0, 16);
+        if (!isset($_SESSION['auth_pwd_fp'])) {
+            $_SESSION['auth_pwd_fp'] = $fingerprint;
+        } elseif (!hash_equals((string)$_SESSION['auth_pwd_fp'], $fingerprint)) {
+            auth_end_session();
         }
 
         $dbRole = (string)($user['role'] ?? '');

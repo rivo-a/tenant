@@ -105,6 +105,7 @@ require_once __DIR__ . '/icons.php';                 // icon() — inlined Lucid
 require_once __DIR__ . '/rent.php';                 // rent + payment expressions, rent propagation
 require_once __DIR__ . '/room_type_colors.php';     // room type colour keys
 require_once __DIR__ . '/audit.php';                // audit_logs writer, redaction, business context
+require_once __DIR__ . '/verification.php';         // business-scoped payment verification codes + sessions
 require_once __DIR__ . '/auth.php';                 // live identity, role vocabulary, business scope
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/permissions.php';          // capability matrix, require_capability()

@@ -18,6 +18,36 @@ if ($admin_id <= 0) {
     exit('Access denied.');
 }
 
+/*
+ * The landlord may rotate the business verification secret. Rotating issues a
+ * new code immediately and signs out every manager's verification session.
+ */
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['pv_rotate'])) {
+    if (!in_array(auth_role(), ['landlord', 'super_admin'], true)) {
+        deny_access('dashboard.view', 'Only a landlord can change the verification code.');
+    }
+
+    verify_csrf(is_scalar($_POST['csrf'] ?? null) ? (string)$_POST['csrf'] : '');
+    pv_rotate_secret($pdo, $admin_id, (int)($_SESSION['admin_id'] ?? 0));
+    logAudit(
+        $admin_id,
+        'VERIFICATION_SECRET_ROTATED',
+        'Verification code rotated by ' . ($_SESSION['admin_name'] ?? 'landlord') . '; open verification sessions revoked.'
+    );
+    $_SESSION['success'] = 'A new code is active. Managers must enter it again.';
+    redirect('dashboard.php');
+}
+
+$verificationCard = null;
+$verificationCardError = '';
+if (in_array(auth_role(), ['landlord', 'super_admin'], true)) {
+    try {
+        $verificationCard = pv_code($pdo, $admin_id);
+    } catch (Throwable $e) {
+        $verificationCardError = 'Payment verification is not configured on this server.';
+    }
+}
+
 $today = date('Y-m-d');
 $monthKey = date('Y-m');
 $dashboardError = '';
@@ -321,6 +351,80 @@ $active = 'dashboard';
         </div>
       </dl>
     </section>
+
+    <?php if (in_array(auth_role(), ['landlord', 'super_admin'], true)): ?>
+      <?php
+        $activeVerifications = 0;
+        if ($verificationCard !== null) {
+            try {
+                $pvCount = $pdo->prepare("
+                    SELECT COUNT(*) FROM payment_verification_sessions
+                    WHERE admin_id = :a
+                      AND revoked_at IS NULL
+                      AND expires_at > CURRENT_TIMESTAMP
+                      AND last_seen_at > datetime('now', '-20 minutes')
+                ");
+                $pvCount->execute([':a' => $admin_id]);
+                $activeVerifications = (int)$pvCount->fetchColumn();
+            } catch (Throwable $ignored) {
+                $activeVerifications = 0;
+            }
+        }
+      ?>
+      <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="verification-code-heading">
+        <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_14rem]">
+          <div class="border-b border-slate-200 p-5 md:border-b-0 md:border-r md:p-6">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Payment verification</p>
+            <h2 id="verification-code-heading" class="mt-1 font-alt text-lg font-bold">Code for your manager</h2>
+            <p class="mt-1 max-w-xl text-sm text-slate-600">
+              Give this to the manager who approves payments. It changes every 30 minutes and is unique to your business.
+            </p>
+
+            <?php if ($verificationCard !== null): ?>
+              <div class="mt-4 flex flex-wrap items-end gap-x-4 gap-y-2">
+                <p class="font-mono text-3xl font-bold tracking-[0.25em] tabular-nums text-slate-950" aria-label="Current verification code">
+                  <?= e($verificationCard['code']) ?>
+                </p>
+                <p class="text-xs text-slate-600">
+                  New code in
+                  <span class="font-semibold tabular-nums"><?= (int)ceil($verificationCard['seconds_left'] / 60) ?> min</span>
+                  (at <?= e(date('H:i', strtotime($verificationCard['expires_at']))) ?> EAT)
+                </p>
+              </div>
+            <?php else: ?>
+              <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <?= e($verificationCardError) ?>
+              </p>
+            <?php endif; ?>
+          </div>
+
+          <div class="flex flex-col justify-center gap-3 p-5 md:p-4">
+            <p class="text-xs text-slate-600">
+              <?php if ($activeVerifications > 0): ?>
+                <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                  <?= (int)$activeVerifications ?> manager<?= $activeVerifications === 1 ? '' : 's' ?> unlocked
+                </span>
+              <?php else: ?>
+                No manager is currently unlocked.
+              <?php endif; ?>
+            </p>
+
+            <?php if ($verificationCard !== null): ?>
+              <form method="post">
+                <?= csrf_field() ?>
+                <input type="hidden" name="pv_rotate" value="1">
+                <button type="submit"
+                        class="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+                  Issue a new code
+                </button>
+              </form>
+              <p class="text-[11px] leading-4 text-slate-500">Changing it signs out any manager who already unlocked.</p>
+            <?php endif; ?>
+          </div>
+        </div>
+      </section>
+    <?php endif; ?>
 
     <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="overdue-heading">
       <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">

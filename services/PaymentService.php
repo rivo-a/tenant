@@ -363,26 +363,67 @@ class PaymentService
         }
     }
 
+    /**
+     * Fetch a payment inside the caller's business and insist on its state.
+     * Independent of the verification session: ownership and status are
+     * re-checked per payment, not inherited from the queue that was rendered.
+     *
+     * @return array<string, mixed>
+     */
+    private function paymentInBusiness(int $paymentId, int $adminId, string $requiredStatus): array
+    {
+        $stmt = $this->pdo->prepare('
+            SELECT id, tenant_id, amount, verification_status
+            FROM payments
+            WHERE id = :id AND admin_id = :admin_id AND reversed_at IS NULL
+            LIMIT 1
+        ');
+        $stmt->execute([':id' => $paymentId, ':admin_id' => $adminId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row) {
+            throw new RuntimeException('Payment record not found.');
+        }
+
+        if (strtolower((string)$row['verification_status']) !== $requiredStatus) {
+            throw new RuntimeException(
+                'This payment is no longer ' . $requiredStatus . '. Refresh the queue and try again.'
+            );
+        }
+
+        return $row;
+    }
+
+    /**
+     * Confirm a payment using an already-authorised verification session.
+     * The six-digit code is exchanged for that session before this runs; the
+     * session is capped at 3 hours and ends after 20 minutes of inactivity.
+     *
+     * @param array<string, mixed> $verificationSession
+     */
     public function confirmPayment(
         int $paymentId,
         int $adminId,
-        string $submittedCode,
+        array $verificationSession,
         ?int $actorId = null,
         bool $allowSelfApproval = true
     ): void {
-        $submittedCode = trim($submittedCode);
-        if (!preg_match('/^\d{4}$/D', $submittedCode)) {
-            throw new RuntimeException('The verification code must be exactly 4 digits.');
+        $sessionId = (int)($verificationSession['id'] ?? 0);
+        $staffId = (int)($verificationSession['staff_id'] ?? 0);
+
+        if ($sessionId <= 0 || $staffId <= 0 || (int)($verificationSession['admin_id'] ?? 0) !== $adminId) {
+            throw new RuntimeException('Your verification session has ended. Enter the current code again.');
         }
 
-        $expectedCode = $this->getDailyVerificationCode();
-        if (!hash_equals($expectedCode, $submittedCode)) {
-            throw new RuntimeException('The verification code could not be confirmed.');
+        if ($actorId !== null && $staffId !== $actorId) {
+            throw new RuntimeException('This verification session belongs to a different user.');
         }
 
         if ($paymentId <= 0 || $adminId <= 0) {
             throw new RuntimeException('Payment record not found.');
         }
+
+        $payment = $this->paymentInBusiness($paymentId, $adminId, 'pending');
 
         $this->assertNotSelfApproval($paymentId, $adminId, $actorId, $allowSelfApproval);
 
@@ -392,13 +433,13 @@ class PaymentService
                 UPDATE payments
                 SET verification_status = 'confirmed',
                     verification_confirmed_at = CURRENT_TIMESTAMP,
-                    verification_confirmed_by = :admin_id
+                    verification_confirmed_by = :staff_id
                 WHERE id = :payment_id
                   AND admin_id = :admin_id_owner
                   AND verification_status = 'pending'
             ");
             $stmt->execute([
-                ':admin_id' => $adminId,
+                ':staff_id' => $staffId,
                 ':admin_id_owner' => $adminId,
                 ':payment_id' => $paymentId,
             ]);
@@ -416,23 +457,61 @@ class PaymentService
             throw $e;
         }
 
+        $staffName = (string)($verificationSession['staff_name'] ?? ('staff #' . $staffId));
+
+        try {
+            pv_record_event($this->pdo, $paymentId, $adminId, $staffId, $sessionId, 'confirmed');
+            pv_notify_landlord(
+                $this->pdo,
+                $adminId,
+                (int)$payment['tenant_id'],
+                $paymentId,
+                'Payment verified',
+                $staffName . ' confirmed ' . number_format((float)$payment['amount'], 0) . ' on payment #' . $paymentId . '.'
+            );
+        } catch (Throwable $ignored) {
+            // The verification is already committed; the trail is best effort.
+        }
+
         $this->audit(
             $adminId,
             'PAYMENT_CONFIRMED',
-            "Payment #{$paymentId} was confirmed with the daily verification code.",
-            ['target_type' => 'payment', 'target_id' => $paymentId]
+            "Payment #{$paymentId} was confirmed by {$staffName} using a verification session.",
+            [
+                'target_type' => 'payment',
+                'target_id' => $paymentId,
+                'actor_type' => 'admin',
+                'actor_id' => $staffId,
+            ]
         );
     }
 
+    /**
+     * @param array<string, mixed> $verificationSession
+     */
     public function markPaymentDone(
         int $paymentId,
         int $adminId,
+        array $verificationSession,
         ?int $actorId = null,
         bool $allowSelfApproval = true
     ): void {
+        $sessionId = (int)($verificationSession['id'] ?? 0);
+        $staffId = (int)($verificationSession['staff_id'] ?? 0);
+
+        if ($sessionId <= 0 || $staffId <= 0 || (int)($verificationSession['admin_id'] ?? 0) !== $adminId) {
+            throw new RuntimeException('Your verification session has ended. Enter the current code again.');
+        }
+
+        if ($actorId !== null && $staffId !== $actorId) {
+            throw new RuntimeException('This verification session belongs to a different user.');
+        }
+
         if ($paymentId <= 0 || $adminId <= 0) {
             throw new RuntimeException('Payment record not found.');
         }
+
+        $payment = $this->paymentInBusiness($paymentId, $adminId, 'confirmed');
 
         $this->assertNotSelfApproval($paymentId, $adminId, $actorId, $allowSelfApproval);
 
@@ -442,13 +521,13 @@ class PaymentService
                 UPDATE payments
                 SET verification_status = 'done',
                     verification_done_at = CURRENT_TIMESTAMP,
-                    verification_done_by = :admin_id
+                    verification_done_by = :staff_id
                 WHERE id = :payment_id
                   AND admin_id = :admin_id_owner
                   AND verification_status = 'confirmed'
             ");
             $stmt->execute([
-                ':admin_id' => $adminId,
+                ':staff_id' => $staffId,
                 ':admin_id_owner' => $adminId,
                 ':payment_id' => $paymentId,
             ]);

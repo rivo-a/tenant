@@ -126,7 +126,8 @@ $postedTenantId = (int)($paymentFormData['tenant_id'] ?? 0);
     </td>
 
     <td class="px-4 py-3">
-      <form method="post" action="<?= e($paymentAction) ?>" class="flex min-w-[520px] flex-col gap-2 lg:min-w-0" data-payment-form>
+      <?php /* No fixed min-width: on a phone the controls stack instead of forcing a sideways scroll. */ ?>
+      <form method="post" action="<?= e($paymentAction) ?>" class="flex min-w-0 flex-col gap-2" data-payment-form>
         <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="tenant_id" value="<?= $rowTenantId ?>">
         <?php /* Flag lives on a hidden input: a disabled submit button would drop its own value. */ ?>
