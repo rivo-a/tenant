@@ -97,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <div class="auth-main">
     <header class="auth-top">
       <a href="index.php" class="brand" aria-label="Urbahan home">
-        <img src="/tenant-system/public/assets/urbahan-logo.png" alt="" onerror="this.outerHTML='<span class=&quot;fb&quot;>U.</span>'">
+        <img src="<?= BASE_URL ?>/assets/urbahan-logo.png" alt="" onerror="this.outerHTML='<span class=&quot;fb&quot;>U.</span>'">
         <span>Urbahan</span>
       </a>
       <a href="login.php" class="top-link">Sign in</a>

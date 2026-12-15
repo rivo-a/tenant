@@ -52,7 +52,7 @@ $phoneHref = static function (string $phone): string {
 <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
   <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
     <div class="flex min-w-0 items-center gap-3">
-      <img class="w-9" src="/tenant-system/public/assets/urbahan-logo.png" alt="">
+      <img class="w-9" src="<?= BASE_URL ?>/assets/urbahan-logo.png" alt="">
       <span class="min-w-0 leading-tight">
         <span class="block truncate font-extrabold">Urbahan</span>
         <span class="block truncate text-xs text-slate-500">

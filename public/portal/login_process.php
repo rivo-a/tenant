@@ -15,7 +15,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Only accept POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: /tenant-system/public/portal/login.php');
+    header('Location: ' . BASE_URL . '/portal/login.php');
     exit;
 }
 
@@ -23,7 +23,7 @@ $phone    = trim($_POST['phone'] ?? '');
 $password = $_POST['password'] ?? '';
 
 if ($phone === '' || $password === '') {
-    header('Location: /tenant-system/public/portal/login.php?error=invalid');
+    header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
     exit;
 }
 
@@ -60,7 +60,7 @@ try {
             }
         }
 
-        header('Location: /tenant-system/public/portal/login.php?error=invalid');
+        header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
         exit;
     }
 
@@ -86,7 +86,7 @@ try {
     // --- CHECK IF TENANT EXISTS ---
     if (!$tenant) {
         $logAudit('LOGIN_FAILED_UNKNOWN_PHONE', null, "Phone: " . substr($phone, 0, 4) . '****');
-        header('Location: /tenant-system/public/portal/login.php?error=invalid');
+        header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
         exit;
     }
 
@@ -97,13 +97,13 @@ try {
 
     if ($status === 'disabled') {
         $logAudit('LOGIN_BLOCKED_DISABLED', $tenantId);
-        header('Location: /tenant-system/public/portal/login.php?error=disabled');
+        header('Location: ' . BASE_URL . '/portal/login.php?error=disabled');
         exit;
     }
 
     if ($status === 'revoked') {
         $logAudit('LOGIN_BLOCKED_REVOKED', $tenantId);
-        header('Location: /tenant-system/public/portal/login.php?error=revoked');
+        header('Location: ' . BASE_URL . '/portal/login.php?error=revoked');
         exit;
     }
 
@@ -115,7 +115,7 @@ try {
         $lockedUntil = strtotime($tenant['locked_until']);
         if ($lockedUntil > time()) {
             $logAudit('LOGIN_BLOCKED_LOCKED', $tenantId);
-            header('Location: /tenant-system/public/portal/login.php?error=locked');
+            header('Location: ' . BASE_URL . '/portal/login.php?error=locked');
             exit;
         } else {
             // Lockout expired, reset attempts
@@ -140,9 +140,9 @@ try {
         $logAudit('LOGIN_FAILED_WRONG_PASSWORD', $tenantId, "Attempt {$newAttempts}/{$maxAttempts}");
 
         if ($newAttempts >= $maxAttempts) {
-            header('Location: /tenant-system/public/portal/login.php?error=locked');
+            header('Location: ' . BASE_URL . '/portal/login.php?error=locked');
         } else {
-            header('Location: /tenant-system/public/portal/login.php?error=invalid');
+            header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
         }
         exit;
     }
@@ -164,15 +164,15 @@ try {
 
     // Force password change if required
     if ((int)$tenant['must_change_password'] === 1 || $status === 'password_reset_required') {
-        header('Location: /tenant-system/public/portal/change_password.php');
+        header('Location: ' . BASE_URL . '/portal/change_password.php');
     } else {
-        header('Location: /tenant-system/public/portal/dashboard.php');
+        header('Location: ' . BASE_URL . '/portal/dashboard.php');
     }
     exit;
 
 } catch (Throwable $e) {
     error_log("Tenant login error: " . $e->getMessage());
-    header('Location: /tenant-system/public/portal/login.php?error=invalid');
+    header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
     exit;
 }
 ?>

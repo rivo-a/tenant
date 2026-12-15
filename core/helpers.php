@@ -34,6 +34,28 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('pub_url')) {
+    /**
+     * Absolute URL for a file inside public/.
+     *
+     * BASE_URL is '' when Apache already points at public/, so every caller
+     * gets a working path under either document root. Never build a public
+     * link by hand: a hard-coded prefix is what broke the portal when the
+     * document root moved.
+     */
+    function pub_url(string $path = ''): string
+    {
+        $base = defined('BASE_URL') ? (string)BASE_URL : '';
+        $path = ltrim($path, '/');
+
+        if ($path === '') {
+            return $base === '' ? '/' : $base . '/';
+        }
+
+        return $base . '/' . $path;
+    }
+}
+
 if (!function_exists('asset_url')) {
     /**
      * Public asset URL with a modification stamp.
@@ -48,7 +70,9 @@ if (!function_exists('asset_url')) {
         $file = BASE_PATH . '/public/' . $path;
         $version = is_file($file) ? (string)filemtime($file) : '';
 
-        return $version === '' ? $path : $path . '?v=' . $version;
+        $url = pub_url($path);
+
+        return $version === '' ? $url : $url . '?v=' . $version;
     }
 }
 

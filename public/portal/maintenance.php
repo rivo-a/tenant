@@ -114,7 +114,7 @@ function maintenanceWhen(?string $value): string
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Maintenance — Tenant Portal</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="/tenant-system/public/assets/css/tailwind.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/tailwind.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">
 

@@ -120,7 +120,7 @@ $money = static fn($value): string => 'UGX ' . number_format((float)$value, 0);
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Rent statement — Tenant Portal</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="/tenant-system/public/assets/css/tailwind.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/tailwind.css">
     <style>@media print { .no-print { display: none !important; } body { background: #fff; } }</style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">

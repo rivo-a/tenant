@@ -32,19 +32,19 @@ $navLinkClass = static function (string $page) use ($currentPage): string {
             <div class="flex items-center gap-8">
                 <span class="text-xl font-bold tracking-tight font-alt text-slate-900">Tenant Portal</span>
                 <div class="flex flex-wrap gap-x-6 gap-y-1 sm:space-x-6 sm:gap-y-0">
-                    <a href="/tenant-system/public/portal/dashboard.php" 
+                    <a href="<?= BASE_URL ?>/portal/dashboard.php" 
                        class="<?= $navLinkClass('dashboard.php') ?> inline-flex items-center gap-1.5 border-b-2 px-1 pt-1 text-sm font-medium transition">
                         <?= icon('house', 'h-4 w-4') ?> My rent
                     </a>
-                    <a href="/tenant-system/public/portal/payments.php"
+                    <a href="<?= BASE_URL ?>/portal/payments.php"
                        class="<?= $navLinkClass('payments.php') ?> inline-flex items-center gap-1.5 border-b-2 px-1 pt-1 text-sm font-medium transition">
                         <?= icon('wallet', 'h-4 w-4') ?> Payments
                     </a>
-                    <a href="/tenant-system/public/portal/maintenance.php" 
+                    <a href="<?= BASE_URL ?>/portal/maintenance.php" 
                        class="<?= $navLinkClass('maintenance.php') ?> inline-flex items-center gap-1.5 border-b-2 px-1 pt-1 text-sm font-medium transition">
                         <?= icon('wrench', 'h-4 w-4') ?> Maintenance
                     </a>
-                    <a href="/tenant-system/public/portal/notifications.php"
+                    <a href="<?= BASE_URL ?>/portal/notifications.php"
                        class="<?= $navLinkClass('notifications.php') ?> inline-flex items-center gap-1.5 border-b-2 px-1 pt-1 text-sm font-medium transition">
                         <?= icon('bell', 'h-4 w-4') ?> Alerts
                         <?php if ($navUnread > 0): ?>
@@ -55,7 +55,7 @@ $navLinkClass = static function (string $page) use ($currentPage): string {
             </div>
             <div class="flex items-center gap-4">
                 <span class="text-sm text-slate-600 hidden sm:block">Welcome, <strong><?= htmlspecialchars($tenantName, ENT_QUOTES, 'UTF-8') ?></strong></span>
-                <form action="/tenant-system/public/portal/logout.php" method="POST">
+                <form action="<?= BASE_URL ?>/portal/logout.php" method="POST">
                     <button type="submit" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
                         <?= icon('log-out', 'mr-1.5 h-4 w-4') ?>
                         Logout

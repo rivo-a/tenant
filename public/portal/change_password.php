@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Change Password — Tenant Portal</title>
-    <link rel="stylesheet" href="/tenant-system/public/assets/css/tailwind.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/tailwind.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center px-4">
 
@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
                 Password changed successfully! Redirecting to your dashboard...
             </div>
-            <script>setTimeout(() => window.location.href = '/tenant-system/public/portal/dashboard.php', 2000);</script>
+            <script>setTimeout(() => window.location.href = '<?= BASE_URL ?>/portal/dashboard.php', 2000);</script>
         <?php endif; ?>
 
         <?php if ($error): ?>

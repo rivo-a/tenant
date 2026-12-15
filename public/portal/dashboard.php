@@ -33,7 +33,7 @@ $tenant = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$tenant || !$position) {
     destroyTenantSession();
-    header('Location: /tenant-system/public/portal/login.php?error=invalid');
+    header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
     exit;
 }
 
@@ -94,7 +94,7 @@ function portalMoney(float $value): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>My rent — Tenant Portal</title>
-    <link rel="stylesheet" href="/tenant-system/public/assets/css/tailwind.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/tailwind.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">
 

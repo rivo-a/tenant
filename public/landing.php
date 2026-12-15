@@ -31,47 +31,8 @@ foreach ($sheet as $row) {
 $openCells = $cells - $paidCells;
 $rate      = (int) round($paidCells / max(1, $cells) * 100);
 $maxMonth  = max(1, max($perMonth));
-$tickCount = 56;
-$tickFill  = (int) round($rate / 100 * $tickCount);
 
-/** One tower of the hero illustration (flat elevation with a shaded side face). */
-function tower(int $x, int $base, int $w, int $h, int $cols, int $rows, int $d = 22): string
-{
-    $top = $base - $h;
-    $o  = sprintf('<polygon points="%d,%d %d,%d %d,%d %d,%d" fill="#0f0f10"/>', $x + $w, $top, $x + $w + $d, $top - 8, $x + $w + $d, $base - 8, $x + $w, $base);
-    $o .= sprintf('<rect x="%d" y="%d" width="%d" height="%d" fill="#fbfbfb" stroke="#0f0f10" stroke-width="3"/>', $x, $top, $w, $h);
-    $o .= sprintf('<rect x="%d" y="%d" width="%d" height="9" fill="#0f0f10"/>', $x - 4, $top - 9, $w + 8 + $d);
-    $pad   = 10;
-    $cellW = ($w - 2 * $pad) / $cols;
-    $cellH = ($h - 30 - $pad) / $rows;
-    for ($r = 0; $r < $rows; $r++) {
-        for ($c = 0; $c < $cols; $c++) {
-            $lit  = (($r * 7 + $c * 3 + $w) % 13) === 0;
-            $fill = $lit ? '#f6d94c' : '#22262c';
-            $o .= sprintf(
-                '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1" fill="%s"%s/>',
-                $x + $pad + $c * $cellW + 2,
-                $top + 22 + $r * $cellH + 2,
-                $cellW - 4,
-                $cellH - 6,
-                $fill,
-                $lit ? ' opacity=".9"' : ''
-            );
-        }
-    }
-    for ($r = 0; $r < $rows; $r++) {
-        $o .= sprintf('<rect x="%d" y="%.1f" width="%d" height="%.1f" fill="#2b2f36"/>', $x + $w + 6, $top + 24 + $r * $cellH - 3, $d - 12, $cellH - 7);
-    }
-    return $o;
-}
-
-function tree(int $x, int $base): string
-{
-    return sprintf(
-        '<ellipse cx="%d" cy="%d" rx="6" ry="24" fill="#161616"/><circle cx="%d" cy="%d" r="2.4" fill="#f6d94c"/>',
-        $x, $base - 22, $x, $base + 1
-    );
-}
+$check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 ?>
 <!doctype html>
 <html lang="en">
@@ -80,177 +41,195 @@ function tree(int $x, int $base): string
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Urbahan · Rent and repairs for landlords</title>
   <meta name="description" content="One rent sheet per property: months owed by each tenant, and repairs handed to a named member of staff.">
-  <meta name="theme-color" content="#ececec">
+  <meta name="theme-color" content="#111827">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root{
-      --bg:#ececec; --card:#fff; --ink:#0b0b0c; --mute:#6c6c70; --soft:#f4f4f4; --line:#e6e6e6;
-      --acc:#f6d94c; --r:20px; --r-sm:12px;
-      --font:"Inter Tight",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      --navy:#111827; --navy-2:#1b2434; --navy-3:#263145;
+      --yellow:#F6D94C; --yellow-d:#e8c92f;
+      --bg:#F8FAFC; --white:#FFFFFF; --slate:#64748B;
+      --slate-l:#94A3B8;            /* slate tint, only for text on navy */
+      --line:#E2E8F0;
+      --r:20px; --r-sm:12px;
+      --shadow:0 1px 2px rgba(17,24,39,.05),0 10px 30px -12px rgba(17,24,39,.14);
+      --shadow-lg:0 2px 4px rgba(17,24,39,.08),0 40px 80px -24px rgba(0,0,0,.55);
+      --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     }
     *{box-sizing:border-box;margin:0;padding:0}
     html{scroll-behavior:smooth}
-    body{font-family:var(--font);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5;min-height:100vh}
+    body{font-family:var(--font);background:var(--bg);color:var(--navy);-webkit-font-smoothing:antialiased;line-height:1.55}
     a{color:inherit;text-decoration:none}
-    img,svg{display:block;max-width:100%}
-    .wrap{max-width:1320px;margin:0 auto;padding:0 20px}
+    svg{display:block;max-width:100%}
+    .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
     .tnum{font-variant-numeric:tabular-nums}
 
-    /* header */
-    .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0 8px}
-    .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.15rem;letter-spacing:-.02em}
-    .brand .mark{width:40px;height:40px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:1.05rem;overflow:hidden}
-    .brand .mark img{width:26px;height:26px;object-fit:contain}
+    /* buttons */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;font:600 .92rem var(--font);border:1px solid transparent;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s,border-color .18s}
+    .btn:focus-visible,a:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+    .btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .btn-yellow{background:var(--yellow);color:var(--navy)}
+    .btn-yellow:hover{background:var(--yellow-d);transform:translateY(-1px);box-shadow:0 12px 26px -12px rgba(246,217,76,.8)}
+    .btn-outline{background:transparent;color:#fff;border-color:rgba(255,255,255,.22)}
+    .btn-outline:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.4)}
+    .btn-navy{background:var(--navy);color:#fff}
+    .btn-navy:hover{background:var(--navy-3);transform:translateY(-1px)}
+    .btn-lg{min-height:54px;padding:0 28px;font-size:1rem}
+
+    /* nav + hero (navy) */
+    .dark{background:var(--navy);color:#fff}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.2rem;letter-spacing:-.02em}
+    .mark{width:38px;height:38px;border-radius:10px;background:var(--yellow);color:var(--navy);display:grid;place-items:center;font-weight:800;overflow:hidden}
+    .mark img{width:24px;height:24px;object-fit:contain}
+    .links{display:flex;gap:28px;font-size:.92rem;font-weight:500;color:var(--slate-l)}
+    .links a:hover{color:#fff}
     .nav{display:flex;align-items:center;gap:8px}
-    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:12px;font-weight:600;font-size:.92rem;letter-spacing:-.005em;border:1px solid transparent;cursor:pointer;transition:transform .18s ease,background .18s ease,box-shadow .18s ease,border-color .18s ease}
-    .btn:focus-visible,.rail a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-    .btn-dark{background:var(--ink);color:#fff}
-    .btn-dark:hover{background:#26262a;transform:translateY(-1px);box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
-    .btn-ghost{background:rgba(255,255,255,.7);border-color:var(--line);color:var(--ink)}
-    .btn-ghost:hover{background:#fff;border-color:#cfcfcf}
-    .btn-acc{background:var(--acc);color:var(--ink)}
-    .btn-acc:hover{transform:translateY(-1px);box-shadow:0 10px 24px -10px rgba(246,217,76,.9)}
-    .btn-lg{min-height:52px;padding:0 26px;font-size:.98rem}
-    .btn svg{width:16px;height:16px}
+    .nav .signin{padding:0 16px;color:#fff;font-weight:600;font-size:.92rem;min-height:44px;display:inline-flex;align-items:center;border-radius:12px}
+    .nav .signin:hover{background:rgba(255,255,255,.07)}
 
-    /* hero */
-    .hero{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:12px 0 24px;align-items:start}
-    .stage{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr);gap:20px;padding:8px 8px 0 0}
-    .rail{display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--card);border-radius:14px;align-self:start;position:sticky;top:16px}
-    .rail a{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--ink);transition:background .18s,color .18s}
-    .rail a:hover{background:var(--soft)}
-    .rail a.on{background:var(--ink);color:#fff}
-    .rail svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-    .stage-main{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
-    .eyebrow{font-size:.9rem;color:var(--mute);margin-top:18px;letter-spacing:.01em}
-    h1{font-weight:400;font-size:clamp(2.7rem,6.3vw,5.6rem);line-height:.98;letter-spacing:-.045em;margin-top:10px}
-    h1 b{font-weight:500}
-    .lede{max-width:560px;margin-top:22px;color:var(--mute);font-size:1.05rem;line-height:1.6}
-    .cta-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:26px}
-    .note{margin-top:12px;font-size:.78rem;color:var(--mute)}
-    .scene{width:100%;max-width:620px;margin-top:10px}
-    .scene svg{width:100%;height:auto;filter:drop-shadow(0 30px 26px rgba(0,0,0,.12))}
-    .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%;margin-top:6px;padding:20px 0 6px;text-align:left}
-    .kpi{display:flex;align-items:flex-end;gap:12px;min-width:0}
-    .kpi strong{font-weight:400;font-size:clamp(2.2rem,4vw,3.4rem);line-height:.95;letter-spacing:-.045em}
-    .kpi span{display:block;font-size:.8rem;line-height:1.3;color:var(--mute);padding-bottom:4px}
-    .kpi span em{display:block;font-style:normal;color:var(--ink);font-weight:500}
+    .hero{position:relative;overflow:hidden;padding-bottom:0}
+    .hero::before{content:"";position:absolute;inset:-20% -10% auto auto;width:640px;height:640px;border-radius:50%;background:radial-gradient(circle,rgba(246,217,76,.14),transparent 65%);pointer-events:none}
+    .hero-copy{position:relative;text-align:center;max-width:820px;margin:0 auto;padding:56px 0 44px}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--navy-2);border:1px solid var(--navy-3);font-size:.8rem;font-weight:500;color:var(--slate-l)}
+    .badge i{width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 4px rgba(246,217,76,.2)}
+    h1{font-weight:800;font-size:clamp(2.4rem,5.6vw,4.4rem);line-height:1.04;letter-spacing:-.04em;margin-top:22px;color:#fff}
+    h1 mark{background:none;color:var(--yellow)}
+    .lede{margin:22px auto 0;max-width:600px;color:var(--slate-l);font-size:1.1rem;line-height:1.65}
+    .cta-row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:30px}
+    .note{margin-top:14px;font-size:.8rem;color:var(--slate-l)}
 
-    /* dashboard cards */
-    .stack{display:flex;flex-direction:column;gap:12px}
-    .card{background:var(--card);border-radius:var(--r);padding:20px 22px;position:relative}
-    .card h3{font-weight:400;font-size:.88rem;color:var(--mute)}
-    .card .dots{position:absolute;top:16px;right:20px;color:var(--ink);letter-spacing:2px;font-weight:700;line-height:1}
-    .big{font-weight:400;font-size:clamp(2.4rem,3.6vw,3.2rem);letter-spacing:-.045em;line-height:1}
-    .big small{font-size:.62em;letter-spacing:-.03em}
-    .sub{font-size:.72rem;color:var(--mute);margin-top:6px}
-    .card-port{padding-top:22px;padding-bottom:18px}
-    .card-port .big{margin-top:30px}
-    .card-dark{background:#000;color:#fff}
-    .card-dark h3,.card-dark .sub{color:#a8a8ad}
-    .card-dark .dots{color:#fff}
-    .vel{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:20px}
-    .vel .meta{display:grid;grid-template-columns:auto auto;gap:2px 22px;font-size:.7rem;color:#8d8d92;text-align:right}
-    .vel .meta b{color:#fff;font-weight:500}
-    .ticks{display:flex;gap:3px;height:34px;align-items:stretch;margin-top:16px}
-    .ticks i{flex:1;border-radius:1px;background:#3a3a3d;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
-    .ticks i.f{background:#f2f2f2}
-    .ticks i.y{background:var(--acc)}
-    .sold{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:18px}
-    .bars{display:flex;align-items:flex-end;gap:6px;height:44px;flex:1;max-width:190px}
-    .bars i{flex:1;background:#e9e9e9;border-radius:2px;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
-    .bars i.y{background:var(--acc)}
-    .arcs{margin-top:10px}
-    .arcs svg{width:100%;height:auto;overflow:visible}
-    .arcs-foot{display:flex;align-items:flex-end;justify-content:space-between;font-size:.7rem;color:var(--ink);margin-top:-6px}
-    .arcs-foot .pct{font-size:2.5rem;letter-spacing:-.045em;line-height:1}
+    /* dashboard mockup */
+    .shot{position:relative;max-width:1060px;margin:0 auto;border-radius:18px 18px 0 0;background:var(--white);box-shadow:var(--shadow-lg);overflow:hidden;color:var(--navy);border:1px solid rgba(255,255,255,.08);border-bottom:0}
+    .shot-bar{display:flex;align-items:center;gap:7px;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+    .shot-bar i{width:10px;height:10px;border-radius:50%;background:#CBD5E1}
+    .shot-bar span{margin-left:12px;padding:3px 14px;border-radius:8px;background:var(--white);border:1px solid var(--line);font-size:.72rem;color:var(--slate)}
+    .shot-body{display:grid;grid-template-columns:190px minmax(0,1fr)}
+    .side{background:var(--navy);padding:18px 14px;display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--slate-l)}
+    .side b{display:flex;align-items:center;gap:8px;color:#fff;font-size:.95rem;margin-bottom:14px;padding:0 8px}
+    .side b em{width:22px;height:22px;border-radius:6px;background:var(--yellow);color:var(--navy);font-style:normal;display:grid;place-items:center;font-size:.72rem;font-weight:800}
+    .side span{padding:9px 10px;border-radius:8px;font-weight:500}
+    .side span.on{background:var(--navy-3);color:#fff;box-shadow:inset 3px 0 0 var(--yellow)}
+    .main{padding:20px 22px 26px;background:var(--bg);min-width:0;text-align:left}
+    .main-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .main-head h3{font-size:1.05rem;font-weight:700;letter-spacing:-.02em}
+    .main-head small{font-size:.74rem;color:var(--slate)}
+    .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+    .kpi{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+    .kpi small{font-size:.72rem;color:var(--slate)}
+    .kpi strong{display:block;font-size:1.55rem;font-weight:700;letter-spacing:-.03em;margin-top:2px}
+    .kpi.hl{background:var(--navy);border-color:var(--navy)}
+    .kpi.hl small{color:var(--slate-l)}
+    .kpi.hl strong{color:var(--yellow)}
+    .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-top:12px}
+    .mini{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+    .mini h4{font-size:.78rem;font-weight:600}
+    .mini table{width:100%;border-collapse:collapse;font-size:.76rem;margin-top:8px}
+    .mini td,.mini th{padding:8px 4px;text-align:center;border-top:1px solid var(--line)}
+    .mini th{font-weight:500;color:var(--slate);border-top:0;font-size:.68rem}
+    .mini td:first-child,.mini th:first-child{text-align:left}
+    .mini td:last-child,.mini th:last-child{text-align:right;font-weight:600}
+    .chip{width:18px;height:18px;border-radius:6px;margin:0 auto;display:grid;place-items:center;background:var(--bg);box-shadow:inset 0 0 0 1px #CBD5E1}
+    .chip.ok{background:var(--navy);box-shadow:none}
+    .chip svg{width:10px;height:10px;stroke:var(--yellow);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+    .bars{display:flex;align-items:flex-end;gap:7px;height:96px;margin-top:12px}
+    .bars i{flex:1;background:var(--line);border-radius:4px 4px 0 0;transform-origin:bottom;animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
+    .bars i.y{background:var(--yellow)}
+    .bar-lbl{display:flex;gap:7px;margin-top:6px;font-size:.62rem;color:var(--slate)}
+    .bar-lbl span{flex:1;text-align:center}
     @keyframes grow{from{transform:scaleY(.05);opacity:0}to{transform:scaleY(1);opacity:1}}
 
     /* sections */
-    section{padding:28px 0}
-    .sec-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:22px}
-    .kicker{font-size:.85rem;color:var(--mute)}
-    h2{font-weight:400;font-size:clamp(1.9rem,3.6vw,3rem);letter-spacing:-.04em;line-height:1.02;margin-top:6px}
-    .panel{background:var(--card);border-radius:var(--r);overflow:hidden}
-    .panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:18px 24px;border-bottom:1px solid var(--line)}
-    .panel-head p:first-child{font-weight:600;letter-spacing:-.01em}
-    .panel-head p+p{font-size:.78rem;color:var(--mute)}
+    section{padding:72px 0}
+    .sec-head{max-width:640px;margin-bottom:36px}
+    .sec-head.center{margin-left:auto;margin-right:auto;text-align:center}
+    .kicker{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);padding-bottom:6px;border-bottom:3px solid var(--yellow)}
+    h2{font-weight:800;font-size:clamp(1.8rem,3.4vw,2.7rem);letter-spacing:-.035em;line-height:1.1;margin-top:14px;color:var(--navy)}
+    .sec-head p{margin-top:14px;color:var(--slate);font-size:1.02rem}
+
+    .features{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+    .card{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:28px;box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s}
+    .card:hover{transform:translateY(-4px);box-shadow:0 2px 4px rgba(17,24,39,.06),0 24px 48px -20px rgba(17,24,39,.22)}
+    .ico{width:48px;height:48px;border-radius:14px;background:var(--navy);display:grid;place-items:center}
+    .ico svg{width:22px;height:22px;fill:none;stroke:var(--yellow);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .card h3{font-size:1.15rem;font-weight:700;letter-spacing:-.02em;margin-top:20px}
+    .card p{margin-top:8px;color:var(--slate);font-size:.95rem}
+
+    .duo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+    .panel{background:var(--white);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+    .panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:18px 24px;border-bottom:1px solid var(--line)}
+    .panel-head b{font-weight:700}
+    .panel-head span{font-size:.8rem;color:var(--slate)}
     .tablewrap{overflow-x:auto}
-    table{width:100%;border-collapse:collapse;font-size:.92rem;min-width:560px}
-    th{font-size:.74rem;font-weight:500;color:var(--mute);padding:12px 8px;text-align:center}
-    th:first-child{text-align:left;padding-left:24px}
-    th:last-child{text-align:right;padding-right:24px}
-    td{padding:14px 8px;text-align:center;border-top:1px solid var(--line)}
-    td:first-child{text-align:left;padding-left:24px}
-    td:last-child{text-align:right;padding-right:24px;font-weight:600}
-    td .rm{margin-left:6px;font-size:.74rem;color:var(--mute)}
-    .chip{width:22px;height:22px;border-radius:7px;margin:0 auto;display:grid;place-items:center;background:var(--soft);box-shadow:inset 0 0 0 1px #dcdcdc}
-    .chip.ok{background:var(--ink);box-shadow:none}
-    .chip.ok svg{width:12px;height:12px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-    tfoot td{background:var(--soft);padding-top:18px;padding-bottom:18px}
-    tfoot .lbl{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:600;text-align:left}
-    tfoot .sum{font-size:1.5rem;letter-spacing:-.03em}
-    .callout{display:flex;gap:12px;align-items:flex-start;padding:16px 24px;border-top:1px solid var(--line);font-size:.85rem;color:var(--mute)}
-    .callout i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-top:7px;box-shadow:0 0 0 4px rgba(246,217,76,.3)}
-
-    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-    .step{background:var(--card);border-radius:var(--r);padding:24px;display:flex;flex-direction:column;gap:10px;min-height:220px;transition:transform .2s ease,box-shadow .2s ease}
-    .step:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(0,0,0,.35)}
-    .step .n{font-size:4rem;letter-spacing:-.06em;line-height:.9;font-weight:400}
-    .step.cur{background:#000;color:#fff}
-    .step.cur .n{color:var(--acc)}
-    .step.cur p{color:#b2b2b7}
-    .step h3{font-weight:600;font-size:1.1rem;letter-spacing:-.02em;margin-top:auto}
-    .step p{font-size:.9rem;color:var(--mute);line-height:1.55}
-
-    .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    .block{background:var(--card);border-radius:var(--r);padding:28px}
-    .block p.txt{margin-top:12px;color:var(--mute);font-size:.95rem;line-height:1.65}
+    table.sheet{width:100%;border-collapse:collapse;font-size:.92rem;min-width:560px}
+    .sheet th{font-size:.74rem;font-weight:600;color:var(--slate);padding:12px 8px;text-align:center;background:var(--bg)}
+    .sheet th:first-child{text-align:left;padding-left:24px}
+    .sheet th:last-child{text-align:right;padding-right:24px}
+    .sheet td{padding:14px 8px;text-align:center;border-top:1px solid var(--line)}
+    .sheet td:first-child{text-align:left;padding-left:24px;font-weight:600}
+    .sheet td:last-child{text-align:right;padding-right:24px;font-weight:700}
+    .sheet .rm{margin-left:6px;font-size:.74rem;color:var(--slate);font-weight:400}
+    .sheet .chip{width:22px;height:22px}
+    .sheet .chip svg{width:12px;height:12px}
+    .sheet tfoot td{background:var(--navy);color:#fff;border-top:0;padding-top:18px;padding-bottom:18px}
+    .sheet tfoot .lbl{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;color:var(--slate-l);font-weight:600}
+    .sheet tfoot .sum{font-size:1.4rem;color:var(--yellow);letter-spacing:-.02em}
+    .callout{display:flex;gap:12px;padding:16px 24px;font-size:.86rem;color:var(--slate);border-top:1px solid var(--line)}
+    .callout i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--yellow);margin-top:7px;box-shadow:0 0 0 4px rgba(246,217,76,.28)}
+    .block{background:var(--white);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:30px}
+    .block p.txt{margin-top:12px;color:var(--slate);font-size:.95rem;line-height:1.7}
     .list{margin-top:20px;list-style:none}
-    .list li{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line);font-size:.92rem}
-    .list li::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--ink);flex:none}
-    .ticket{margin-top:22px;border-radius:14px;background:var(--soft);padding:16px 18px}
+    .list li{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line);font-size:.93rem;font-weight:500}
+    .list li::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--yellow);box-shadow:0 0 0 2px var(--navy);flex:none}
+
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;list-style:none}
+    .step{background:var(--white);border:1px solid var(--line);border-radius:var(--r);padding:28px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;min-height:230px}
+    .step .n{font-size:3.2rem;font-weight:800;letter-spacing:-.05em;line-height:1;color:var(--navy)}
+    .step h3{margin-top:auto;font-size:1.15rem;font-weight:700;letter-spacing:-.02em}
+    .step p{color:var(--slate);font-size:.93rem}
+    .step.cur{background:var(--navy);border-color:var(--navy);color:#fff}
+    .step.cur .n{color:var(--yellow)}
+    .step.cur p{color:var(--slate-l)}
+
+    .repairs{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+    .ticket-wrap{background:var(--navy);color:#fff;border-radius:var(--r);padding:30px;box-shadow:var(--shadow-lg)}
+    .ticket{background:var(--navy-2);border:1px solid var(--navy-3);border-radius:14px;padding:18px}
     .ticket-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-    .ticket-top b{font-weight:600;font-size:.92rem}
-    .pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:.72rem;font-weight:600}
-    .pill-warn{background:var(--acc);color:#1a1500}
-    .pill-dark{background:var(--ink);color:#fff}
-    .ticket p{margin-top:6px;font-size:.9rem;color:var(--mute)}
-    .ticket-foot{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.8rem;color:var(--mute)}
-    .flow{display:flex;gap:6px;margin-top:16px}
-    .flow i{flex:1;height:4px;border-radius:3px;background:#dcdcdc}
-    .flow i.on{background:var(--ink)}
+    .pill{display:inline-flex;border-radius:999px;padding:3px 11px;font-size:.72rem;font-weight:700}
+    .pill-warn{background:var(--yellow);color:var(--navy)}
+    .pill-light{background:#fff;color:var(--navy)}
+    .ticket p{margin-top:8px;font-size:.92rem;color:var(--slate-l)}
+    .ticket-foot{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.82rem;color:var(--slate-l)}
+    .flow{display:flex;gap:6px;margin-top:18px}
+    .flow i{flex:1;height:5px;border-radius:3px;background:var(--navy-3)}
+    .flow i.on{background:var(--yellow)}
+    .flow-lbl{margin-top:10px;font-size:.74rem;color:var(--slate-l)}
 
-    .cta{background:#000;color:#fff;border-radius:28px;padding:44px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between;position:relative;overflow:hidden}
-    .cta::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(246,217,76,.35),transparent 70%)}
-    .cta h2{max-width:640px;margin:0;position:relative;z-index:1}
+    .cta{background:var(--navy);color:#fff;border-radius:28px;padding:56px;display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:space-between;position:relative;overflow:hidden}
+    .cta::after{content:"";position:absolute;right:-60px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(246,217,76,.28),transparent 70%)}
+    .cta h2{color:#fff;max-width:620px;margin:0;position:relative;z-index:1}
+    .cta h2 mark{background:none;color:var(--yellow)}
     .cta .cta-row{margin:0;position:relative;z-index:1}
-    .cta .btn-ghost{background:transparent;color:#fff;border-color:#3d3d41}
-    .cta .btn-ghost:hover{background:#1b1b1d;border-color:#58585d}
 
-    footer{padding:28px 0 36px;color:var(--mute);font-size:.8rem}
-    footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-top:1px solid #d9d9d9;padding-top:22px}
+    footer{background:var(--navy);color:var(--slate-l);font-size:.85rem;padding:36px 0}
+    footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+    footer .brand{color:#fff;font-size:1.05rem}
+    footer a:hover{color:var(--yellow)}
 
-    @media (max-width:1100px){
-      .hero{grid-template-columns:1fr}
-      .stack{display:grid;grid-template-columns:repeat(2,1fr)}
-    }
-    @media (max-width:860px){
-      .steps,.duo{grid-template-columns:1fr}
-      .stage{grid-template-columns:1fr;padding-right:0}
-      .rail{flex-direction:row;position:static;justify-self:center;order:2;margin-top:8px}
-      .stage-main{order:1}
-      .kpis{grid-template-columns:1fr;gap:18px}
-      .kpi{justify-content:flex-start}
+    @media (max-width:960px){
+      .features,.steps,.repairs,.duo{grid-template-columns:1fr}
+      .links{display:none}
+      .shot-body{grid-template-columns:1fr}
+      .side{display:none}
     }
     @media (max-width:620px){
-      .wrap{padding:0 14px}
-      .stack{grid-template-columns:1fr}
-      .btn-hide{display:none}
-      .block,.cta{padding:22px}
-      .cta{border-radius:22px}
+      .wrap{padding:0 16px}
+      .kpi-row,.grid2{grid-template-columns:1fr}
+      .nav .signin{display:none}
+      section{padding:52px 0}
+      .cta{padding:32px 24px;border-radius:22px}
+      .block,.card,.step,.ticket-wrap{padding:22px}
     }
     @media (prefers-reduced-motion:reduce){
       html{scroll-behavior:auto}
@@ -260,146 +239,140 @@ function tree(int $x, int $base): string
 </head>
 <body>
 
-<div class="wrap">
-  <header class="top">
-    <a href="index.php" class="brand" aria-label="Urbahan home">
-      <span class="mark"><img src="/tenant-system/public/assets/urbahan-logo.png" alt="" onerror="this.replaceWith(document.createTextNode('U.'))"></span>
-      <span>Urbahan</span>
-    </a>
-    <nav class="nav" aria-label="Account">
-      <a href="login.php" class="btn btn-ghost">Sign in</a>
-      <a href="register.php" class="btn btn-dark">Create account</a>
-    </nav>
-  </header>
+<!-- NAV + HERO -->
+<div class="dark hero" id="overview">
+  <div class="wrap">
+    <header class="top">
+      <a href="index.php" class="brand" aria-label="Urbahan home">
+        <?php /* Standalone page: relative asset paths, it never loads the app bootstrap. */ ?>
+        <span class="mark"><img src="assets/urbahan-logo.png" alt="" onerror="this.replaceWith(document.createTextNode('U'))"></span>
+        <span>Urbahan</span>
+      </a>
+      <nav class="links" aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#rent-sheet">Rent sheet</a>
+        <a href="#repairs">Repairs</a>
+        <a href="#steps">How it works</a>
+      </nav>
+      <nav class="nav" aria-label="Account">
+        <a href="login.php" class="signin">Sign in</a>
+        <a href="register.php" class="btn btn-yellow">Get Started</a>
+      </nav>
+    </header>
 
-  <main>
-    <!-- HERO -->
-    <div class="hero" id="overview">
-      <div class="stage">
-        <nav class="rail" aria-label="Sections">
-          <a href="#overview" class="on" aria-label="Overview" title="Overview"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/><circle cx="16" cy="16" r="3"/></svg></a>
-          <a href="#rent-sheet" aria-label="Rent sheet" title="Rent sheet"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4 1.2-4 2.8 0 4 9 1.8 9 6 0 1.7-1.7 3-4.5 3-2.3 0-4-.9-5-2.3"/></svg></a>
-          <a href="#repairs" aria-label="Repairs" title="Repairs"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3l9.4-9.4a4 4 0 0 0-2-2z"/></svg></a>
-          <a href="#steps" aria-label="Steps" title="Steps"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg></a>
-          <a href="#get-started" aria-label="Get started" title="Get started"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></a>
-        </nav>
-
-        <div class="stage-main">
-          <p class="eyebrow">Rent &amp; repairs overview</p>
-          <h1>Rent owed by month.<br><b>Repairs owed to a person.</b></h1>
-          <p class="lede">
-            Urbahan keeps the rent sheet for each property — every month a tenant lived there, what came in, what is still out —
-            and moves a broken tap from the tenant's phone to the caretaker's own queue, with each step recorded.
-          </p>
-          <div class="cta-row">
-            <a href="register.php" class="btn btn-dark btn-lg">Create your rent sheet
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            </a>
-            <a href="login.php" class="btn btn-ghost btn-lg">Sign in</a>
-          </div>
-          <p class="note">Signing up names your first property. Rooms and tenants come next.</p>
-
-          <div class="scene" aria-hidden="true">
-            <svg viewBox="0 0 560 360" xmlns="http://www.w3.org/2000/svg">
-              <ellipse cx="280" cy="342" rx="262" ry="11" fill="rgba(0,0,0,.14)"/>
-              <?= tower(70, 322, 100, 190, 3, 8) ?>
-              <?= tower(380, 322, 90, 214, 3, 9) ?>
-              <?= tower(208, 326, 118, 276, 4, 12, 26) ?>
-              <?= tower(92, 338, 132, 104, 4, 4, 24) ?>
-              <?= tower(296, 338, 120, 126, 4, 5, 24) ?>
-              <?= tree(58, 338) ?>
-              <?= tree(250, 340) ?>
-              <?= tree(448, 338) ?>
-              <?= tree(490, 336) ?>
-            </svg>
-          </div>
-
-          <div class="kpis">
-            <div class="kpi tnum"><strong><?= $rate ?>%</strong><span><em>Rent collected</em><?= $paidCells ?> of <?= $cells ?> months</span></div>
-            <div class="kpi tnum"><strong><?= number_format($total) ?></strong><span><em>Outstanding</em><?= $tenants ?> tenants · UGX</span></div>
-            <div class="kpi tnum"><strong>1</strong><span><em>Repair assigned</em>to a named person</span></div>
-          </div>
-        </div>
+    <div class="hero-copy">
+      <span class="badge"><i></i>Property management for landlords</span>
+      <h1>Rent owed by month. <mark>Repairs owed to a person.</mark></h1>
+      <p class="lede">
+        Urbahan keeps the rent sheet for each property — every month a tenant lived there, what came in, what is still out —
+        and moves a broken tap from the tenant's phone to the caretaker's own queue, with each step recorded.
+      </p>
+      <div class="cta-row">
+        <a href="register.php" class="btn btn-yellow btn-lg">Get Started
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a href="login.php" class="btn btn-outline btn-lg">Sign in</a>
       </div>
-
-      <aside class="stack" aria-label="Portfolio snapshot">
-        <div class="card card-port">
-          <h3>Outstanding rent</h3>
-          <p class="big tnum"><?= number_format($total) ?> <small>UGX</small></p>
-          <p class="sub">Kiwatule Block B · <?= $tenants ?> tenants</p>
-        </div>
-
-        <div class="card card-dark">
-          <span class="dots" aria-hidden="true">···</span>
-          <h3>Collection velocity</h3>
-          <div class="vel">
-            <p class="big tnum"><?= $rate ?>%</p>
-            <div class="meta tnum">
-              <span><b><?= $paidCells ?></b> Paid</span><span><b><?= $openCells ?></b> Open</span>
-              <span><b><?= $cells ?></b> Total</span><span><b><?= count($months) ?></b> Months</span>
-            </div>
-          </div>
-          <div class="ticks" aria-hidden="true">
-            <?php for ($i = 0; $i < $tickCount; $i++):
-                $cls = $i < $tickFill ? ($i >= $tickFill - 9 ? 'y' : 'f') : '';
-            ?>
-              <i class="<?= $cls ?>" style="animation-delay:<?= $i * 9 ?>ms"></i>
-            <?php endfor; ?>
-          </div>
-        </div>
-
-        <div class="card">
-          <span class="dots" aria-hidden="true">···</span>
-          <h3>Rents cleared</h3>
-          <div class="sold">
-            <p class="big tnum"><?= $paidCells ?></p>
-            <div class="bars" aria-hidden="true">
-              <?php foreach ($perMonth as $i => $n): ?>
-                <i class="<?= $i === count($perMonth) - 1 ? 'y' : '' ?>" style="height:<?= max(12, (int) round($n / $maxMonth * 100)) ?>%;animation-delay:<?= $i * 70 ?>ms" title="<?= e($months[$i]) ?>: <?= $n ?>"></i>
-              <?php endforeach; ?>
-            </div>
-          </div>
-          <p class="sub">Tenants paid per month, <?= e($months[0]) ?> to <?= e(end($months)) ?></p>
-        </div>
-
-        <div class="card">
-          <span class="dots" aria-hidden="true">···</span>
-          <h3>Rent sheet coverage</h3>
-          <div class="arcs" aria-hidden="true">
-            <svg viewBox="0 0 300 150" fill="none" stroke="#0b0b0c" stroke-width="1.4">
-              <path d="M10 140A140 140 0 0 1 290 140"/>
-              <path d="M10 140A105 105 0 0 1 220 140"/>
-              <path d="M10 140A72 72 0 0 1 154 140"/>
-              <g fill="#0b0b0c" stroke="none"><circle cx="10" cy="140" r="3.5"/><circle cx="154" cy="140" r="3.5"/><circle cx="220" cy="140" r="3.5"/><circle cx="290" cy="140" r="3.5"/></g>
-            </svg>
-          </div>
-          <div class="arcs-foot tnum">
-            <span><?= $paidCells ?> Paid</span>
-            <span class="pct"><?= $rate ?>%</span>
-            <span><?= $openCells ?> Open</span>
-          </div>
-        </div>
-      </aside>
+      <p class="note">Signing up names your first property. Rooms and tenants come next.</p>
     </div>
 
-    <!-- RENT SHEET -->
-    <section id="rent-sheet">
-      <div class="sec-head">
-        <div>
-          <p class="kicker">Rent sheet</p>
-          <h2>Who owes, and for how many months</h2>
+    <!-- dashboard screenshot -->
+    <div class="shot" aria-hidden="true">
+      <div class="shot-bar"><i></i><i></i><i></i><span>urbahan · Kiwatule Block B</span></div>
+      <div class="shot-body">
+        <div class="side">
+          <b><em>U</em>Urbahan</b>
+          <span class="on">Overview</span>
+          <span>Rent sheet</span>
+          <span>Tenants</span>
+          <span>Repairs</span>
+          <span>Reports</span>
         </div>
-        <a href="register.php" class="btn btn-dark btn-hide">Start yours</a>
-      </div>
-
-      <div class="duo" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
-        <div class="panel">
-          <div class="panel-head">
-            <div><p>Kiwatule Block B</p><p>6 months to August</p></div>
-            <p>Rent sheet</p>
+        <div class="main">
+          <div class="main-head">
+            <h3>Kiwatule Block B</h3>
+            <small>6 months to August · UGX</small>
           </div>
+          <div class="kpi-row tnum">
+            <div class="kpi hl"><small>Outstanding</small><strong><?= number_format($total) ?></strong></div>
+            <div class="kpi"><small>Rent collected</small><strong><?= $rate ?>%</strong></div>
+            <div class="kpi"><small>Open months</small><strong><?= $openCells ?> <span style="font-size:.9rem;color:var(--slate);font-weight:500">of <?= $cells ?></span></strong></div>
+          </div>
+          <div class="grid2">
+            <div class="mini">
+              <h4>Rent sheet</h4>
+              <table class="tnum">
+                <thead><tr><th>Tenant</th><?php foreach ($months as $m): ?><th><?= e($m) ?></th><?php endforeach; ?><th>Balance</th></tr></thead>
+                <tbody>
+                <?php foreach ($sheet as $row): ?>
+                  <tr>
+                    <td><?= e($row['name']) ?></td>
+                    <?php foreach ($row['paid'] as $paid): ?>
+                      <td><span class="chip<?= $paid ? ' ok' : '' ?>"><?= $paid ? $check : '' ?></span></td>
+                    <?php endforeach; ?>
+                    <td><?= $row['balance'] > 0 ? number_format($row['balance']) : '—' ?></td>
+                  </tr>
+                <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+            <div class="mini">
+              <h4>Tenants paid per month</h4>
+              <div class="bars">
+                <?php foreach ($perMonth as $i => $n): ?>
+                  <i class="<?= $i === count($perMonth) - 1 ? 'y' : '' ?>" style="height:<?= max(12, (int) round($n / $maxMonth * 100)) ?>%;animation-delay:<?= $i * 70 ?>ms"></i>
+                <?php endforeach; ?>
+              </div>
+              <div class="bar-lbl"><?php foreach ($months as $m): ?><span><?= e($m) ?></span><?php endforeach; ?></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head center">
+        <span class="kicker">Why Urbahan</span>
+        <h2>Everything a landlord chases, in one place</h2>
+        <p>Stop piecing rent from notebooks and repairs from phone calls.</p>
+      </div>
+      <div class="features">
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></div>
+          <h3>A rent sheet per property</h3>
+          <p>Every tenant, every month, paid or open. Balances come from the tenancy itself, not from guesswork.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3l9.4-9.4a4 4 0 0 0-2-2z"/></svg></div>
+          <h3>Repairs with a name on them</h3>
+          <p>Faults arrive with a photo, go to a named person, and the tenant hears about every step.</p>
+        </article>
+        <article class="card">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>Payments checked twice</h3>
+          <p>Payments are recorded by one person and approved by another, so cleared money is always real money.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- RENT SHEET -->
+  <section id="rent-sheet" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="kicker">Rent sheet</span>
+        <h2>Who owes, and for how many months</h2>
+      </div>
+      <div class="duo">
+        <div class="panel">
+          <div class="panel-head"><b>Kiwatule Block B</b><span>6 months to August</span></div>
           <div class="tablewrap">
-            <table>
+            <table class="sheet">
               <thead>
                 <tr>
                   <th scope="col">Tenant</th>
@@ -410,23 +383,17 @@ function tree(int $x, int $base): string
               <tbody class="tnum">
                 <?php foreach ($sheet as $row): ?>
                   <tr>
-                    <td><span style="font-weight:500"><?= e($row['name']) ?></span><span class="rm"><?= e($row['room']) ?></span></td>
+                    <td><?= e($row['name']) ?><span class="rm"><?= e($row['room']) ?></span></td>
                     <?php foreach ($row['paid'] as $paid): ?>
-                      <td>
-                        <?php if ($paid): ?>
-                          <span class="chip ok" title="Paid"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-                        <?php else: ?>
-                          <span class="chip" title="Open"></span>
-                        <?php endif; ?>
-                      </td>
+                      <td><span class="chip<?= $paid ? ' ok' : '' ?>" title="<?= $paid ? 'Paid' : 'Open' ?>"><?= $paid ? $check : '' ?></span></td>
                     <?php endforeach; ?>
-                    <td style="<?= $row['balance'] > 0 ? '' : 'color:#b4b4b8;font-weight:400' ?>"><?= $row['balance'] > 0 ? number_format($row['balance']) : '—' ?></td>
+                    <td style="<?= $row['balance'] > 0 ? '' : 'color:#CBD5E1;font-weight:400' ?>"><?= $row['balance'] > 0 ? number_format($row['balance']) : '—' ?></td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
               <tfoot>
                 <tr>
-                  <td colspan="<?= count($months) + 1 ?>" class="lbl">Outstanding</td>
+                  <td colspan="<?= count($months) + 1 ?>" class="lbl">Outstanding (UGX)</td>
                   <td class="sum tnum"><?= number_format($total) ?></td>
                 </tr>
               </tfoot>
@@ -439,8 +406,8 @@ function tree(int $x, int $base): string
         </div>
 
         <div class="block">
-          <p class="kicker">How it is built</p>
-          <p class="txt" style="margin-top:8px">
+          <span class="kicker">How it is built</span>
+          <p class="txt">
             The sheet is built from the tenancy, not from the current month. Pending verifications are counted separately from money actually cleared,
             and a negotiated rent survives a room-wide increase.
           </p>
@@ -451,17 +418,17 @@ function tree(int $x, int $base): string
           </ul>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- STEPS -->
-    <section id="steps">
+  <!-- STEPS -->
+  <section id="steps" style="padding-top:0">
+    <div class="wrap">
       <div class="sec-head">
-        <div>
-          <p class="kicker">Getting started</p>
-          <h2>Three steps, in order</h2>
-        </div>
+        <span class="kicker">Getting started</span>
+        <h2>Three steps, in order</h2>
       </div>
-      <ol class="steps" style="list-style:none">
+      <ol class="steps">
         <li class="step cur">
           <span class="n">01</span>
           <h3>Name the property</h3>
@@ -478,56 +445,57 @@ function tree(int $x, int $base): string
           <p>Each tenant gets portal access; payments are recorded, then approved by someone else.</p>
         </li>
       </ol>
-    </section>
+    </div>
+  </section>
 
-    <!-- REPAIRS -->
-    <section id="repairs">
-      <div class="duo">
-        <div class="block">
-          <p class="kicker">Repairs</p>
-          <h2 style="font-size:clamp(1.8rem,3vw,2.5rem)">A repair with a name on it</h2>
-          <p class="txt">
-            The tenant reports the fault with a photo. You hand it to a property manager or rent collector; it appears in their own queue,
-            they move it forward, and the tenant is told each time.
-          </p>
-        </div>
-        <div class="block" style="background:#000;color:#fff">
-          <div class="ticket" style="background:#161617">
-            <div class="ticket-top">
-              <b>#18 · Plumbing · B04</b>
-              <span class="pill pill-warn">Urgent</span>
-            </div>
-            <p style="color:#a8a8ad">Leaking elbow under the kitchen sink.</p>
-            <div class="ticket-foot" style="color:#a8a8ad">
-              <span class="pill" style="background:#fff;color:#000">Assigned</span>
-              <span>Ssemakula P. · property manager</span>
-            </div>
-            <div class="flow" aria-hidden="true">
-              <i class="on" style="background:#f6d94c"></i><i class="on" style="background:#f6d94c"></i><i style="background:#3a3a3d"></i><i style="background:#3a3a3d"></i>
-            </div>
-            <p style="font-size:.74rem;margin-top:10px;color:#8d8d92">Reported · Assigned · In progress · Resolved</p>
+  <!-- REPAIRS -->
+  <section id="repairs" style="padding-top:0">
+    <div class="wrap repairs">
+      <div class="block">
+        <span class="kicker">Repairs</span>
+        <h2 style="font-size:clamp(1.7rem,3vw,2.3rem)">A repair with a name on it</h2>
+        <p class="txt">
+          The tenant reports the fault with a photo. You hand it to a property manager or rent collector; it appears in their own queue,
+          they move it forward, and the tenant is told each time.
+        </p>
+      </div>
+      <div class="ticket-wrap" aria-hidden="true">
+        <div class="ticket">
+          <div class="ticket-top">
+            <b>#18 · Plumbing · B04</b>
+            <span class="pill pill-warn">Urgent</span>
           </div>
+          <p>Leaking elbow under the kitchen sink.</p>
+          <div class="ticket-foot">
+            <span class="pill pill-light">Assigned</span>
+            <span>Ssemakula P. · property manager</span>
+          </div>
+          <div class="flow"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+          <p class="flow-lbl">Reported · Assigned · In progress · Resolved</p>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- CTA -->
-    <section id="get-started" style="padding-bottom:12px">
+  <!-- CTA -->
+  <section id="get-started" style="padding-top:0">
+    <div class="wrap">
       <div class="cta">
-        <h2>Start with one property. Add the next when it fills up.</h2>
+        <h2>Start with one property. <mark>Add the next</mark> when it fills up.</h2>
         <div class="cta-row">
-          <a href="register.php" class="btn btn-acc btn-lg">Create account</a>
-          <a href="login.php" class="btn btn-ghost btn-lg">Sign in</a>
+          <a href="register.php" class="btn btn-yellow btn-lg">Get Started</a>
+          <a href="login.php" class="btn btn-outline btn-lg">Sign in</a>
         </div>
       </div>
-    </section>
-  </main>
-</div>
+    </div>
+  </section>
+</main>
 
 <footer>
   <div class="wrap">
-    <p>Urbahan · rent and maintenance for rental property</p>
-    <p>Kampala, Uganda</p>
+    <a href="index.php" class="brand"><span class="mark"><span>U</span></span><span>Urbahan</span></a>
+    <p>Rent and maintenance for rental property · Kampala, Uganda</p>
+    <p><a href="login.php">Sign in</a> · <a href="register.php">Create account</a></p>
   </div>
 </footer>
 </body>

@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+// Standalone page: it does not load the admin bootstrap, but it needs BASE_URL
+// for the stylesheet and the sign-in redirect.
+require_once __DIR__ . '/../../config/config.php';
+
 if (session_status() === PHP_SESSION_NONE) {
     $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
     ini_set('session.cookie_httponly', '1');
@@ -12,7 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Redirect if already logged in
 if (isset($_SESSION['tenant_id']) && ($_SESSION['tenant_role'] ?? '') === 'tenant') {
-    header('Location: /tenant-system/public/portal/dashboard.php');
+    header('Location: ' . BASE_URL . '/portal/dashboard.php');
     exit;
 }
 
@@ -34,7 +38,7 @@ $displayError = $errorMessages[$error] ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tenant Portal — Login</title>
-    <link rel="stylesheet" href="/tenant-system/public/assets/css/tailwind.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/tailwind.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center px-4">
 
@@ -59,7 +63,7 @@ $displayError = $errorMessages[$error] ?? '';
 
         <!-- Login Form -->
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <form method="post" action="/tenant-system/public/portal/login_process.php" class="space-y-5">
+            <form method="post" action="<?= BASE_URL ?>/portal/login_process.php" class="space-y-5">
 
                 <div>
                     <label for="phone" class="block text-xs font-semibold text-slate-600">

@@ -244,7 +244,7 @@ if (!$rooms) {
 
     <title>Onboard Tenant</title>
 
-    <link rel="stylesheet" href="/tenant-system/public/assets/css/tailwind.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/tailwind.css">
 </head>
 
 <body class="min-h-screen bg-slate-50 text-slate-900">

@@ -257,20 +257,22 @@ $active = 'payments';
   <?php require __DIR__ . '/partials/navbar.php'; ?>
 
   <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
       <div>
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Payments / Verification queue</p>
         <h1 class="mt-2 font-alt text-2xl font-bold tracking-tight">Verification queue</h1>
-        <p class="mt-1 text-sm text-slate-600">Review recorded payments with today’s verification code.</p>
+        <p class="mt-1 max-w-xl text-sm text-slate-600">Recorded payments wait here until a second person confirms them. The landlord’s code unlocks that for this session.</p>
       </div>
-      <div class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm lg:w-auto lg:min-w-[19rem] lg:shrink-0">
+      <div class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm lg:w-[21rem] lg:shrink-0">
         <?php if ($verificationSession): ?>
           <p class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Verified for this session</p>
           <p class="mt-1 text-sm font-semibold text-slate-900"><?= e((string)($verificationSession['staff_name'] ?? 'Staff')) ?></p>
-          <p class="mt-1 text-xs text-slate-600">
-            <span class="font-semibold tabular-nums"><?= (int)floor(((int)$verificationSession['seconds_left']) / 60) ?> min</span> left
-            · locks after 20 min idle
-          </p>
+          <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
+            <dt class="text-slate-500">Time left</dt>
+            <dd class="text-right font-semibold tabular-nums text-slate-900"><?= (int)floor(((int)$verificationSession['seconds_left']) / 60) ?> min</dd>
+            <dt class="text-slate-500">Locks after</dt>
+            <dd class="text-right tabular-nums text-slate-700">20 min idle</dd>
+          </dl>
           <form method="post" class="mt-3">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="lock">
@@ -283,21 +285,33 @@ $active = 'payments';
           </form>
         <?php else: ?>
           <p class="text-[11px] font-bold uppercase tracking-wide text-amber-700">Verification locked</p>
-          <p class="mt-1 text-sm text-slate-700">Ask the landlord for the current 6-digit code, then unlock once for this session.</p>
-          <form method="post" class="mt-3 flex flex-col gap-2">
+          <p class="mt-1 text-sm text-slate-700">Ask the landlord to read out the 6-digit code on their dashboard. One entry unlocks confirmation for this session.</p>
+          <form method="post" class="mt-3 flex flex-col gap-3">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="unlock">
             <input type="hidden" name="status" value="<?= e($status) ?>">
             <input type="hidden" name="q" value="<?= e($search) ?>">
             <?php if ($selectedId > 0): ?><input type="hidden" name="payment_id" value="<?= (int)$selectedId ?>"><?php endif; ?>
-            <label for="unlock_code" class="sr-only">Verification code from the landlord</label>
-            <div class="flex flex-col gap-2 sm:flex-row">
-              <input id="unlock_code" name="verification_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required
-                     class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tracking-[0.2em] outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-              <button type="submit" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
-                Unlock
-              </button>
+            <div class="min-w-0">
+              <label for="unlock_code" class="block text-xs font-semibold text-slate-700">Verification code</label>
+              <input
+                id="unlock_code"
+                name="verification_code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                placeholder="000000"
+                required
+                aria-describedby="unlock_code_help"
+                class="mt-1.5 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-center font-alt text-lg font-semibold tabular-nums tracking-[0.4em] text-slate-900 outline-none transition placeholder:tracking-[0.4em] placeholder:text-slate-300 focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
+              >
             </div>
+            <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+              Unlock verification
+            </button>
+            <p id="unlock_code_help" class="text-xs leading-5 text-slate-500">The code changes every 30 minutes. Ask again if it has just rotated.</p>
           </form>
         <?php endif; ?>
 

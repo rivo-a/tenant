@@ -4,7 +4,15 @@ declare(strict_types=1);
 /**
  * Tenant Portal Authentication Guard
  * Call requireTenantAuth() at the top of every protected portal page.
+ *
+ * Portal pages are standalone: they never load the admin bootstrap, so the
+ * base URL constant (used by every redirect and every asset link here) has to
+ * be pulled in before anything else runs.
  */
+
+if (!defined('BASE_URL')) {
+    require_once __DIR__ . '/../config/config.php';
+}
 
 if (session_status() === PHP_SESSION_NONE) {
     // Secure session settings
@@ -24,7 +32,7 @@ function requireTenantAuth(): void
         !isset($_SESSION['tenant_role']) ||
         $_SESSION['tenant_role'] !== 'tenant'
     ) {
-        header('Location: /tenant-system/public/portal/login.php');
+        header('Location: ' . BASE_URL . '/portal/login.php');
         exit;
     }
 
@@ -32,7 +40,7 @@ function requireTenantAuth(): void
     if (isset($_SESSION['tenant_last_activity'])) {
         if (time() - $_SESSION['tenant_last_activity'] > 7200) {
             destroyTenantSession();
-            header('Location: /tenant-system/public/portal/login.php?error=session_expired');
+            header('Location: ' . BASE_URL . '/portal/login.php?error=session_expired');
             exit;
         }
     }
@@ -62,7 +70,7 @@ function requireTenantAuth(): void
 
     if (!$tenant) {
         destroyTenantSession();
-        header('Location: /tenant-system/public/portal/login.php?error=invalid');
+        header('Location: ' . BASE_URL . '/portal/login.php?error=invalid');
         exit;
     }
 
@@ -75,14 +83,14 @@ function requireTenantAuth(): void
         || !empty($tenant['exit_date'])
     ) {
         destroyTenantSession();
-        header('Location: /tenant-system/public/portal/login.php?error=account_closed');
+        header('Location: ' . BASE_URL . '/portal/login.php?error=account_closed');
         exit;
     }
 
     if ((int)($tenant['must_change_password'] ?? 0) === 1) {
         $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
         if (!in_array($script, ['change_password.php', 'logout.php'], true)) {
-            header('Location: /tenant-system/public/portal/change_password.php?first=1');
+            header('Location: ' . BASE_URL . '/portal/change_password.php?first=1');
             exit;
         }
     }

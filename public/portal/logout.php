@@ -6,6 +6,6 @@ require_once __DIR__ . '/../../core/tenant_auth.php';
 destroyTenantSession();
 
 // Redirect to login
-header('Location: /tenant-system/public/portal/login.php');
+header('Location: ' . BASE_URL . '/portal/login.php');
 exit;
 ?>
